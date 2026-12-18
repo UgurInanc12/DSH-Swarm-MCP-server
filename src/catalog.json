@@ -1757,6 +1757,10 @@
             "type": "boolean",
             "default": false
           },
+          "restore_after_remove": {
+            "type": "boolean",
+            "default": false
+          },
           "expected_revision": {
             "type": "string"
           },
@@ -1912,6 +1916,171 @@
       },
       "scope": "workers:control",
       "description": "answer one pending owned-worker question or approval request; first valid answer between MCP and native UI wins. Approvals are opt-in and grant only this request (`allowed-once`)."
+    },
+    "dsh_delete_project": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "project_id"
+        ]
+      },
+      "scope": "projects:delete",
+      "description": "Remove a workspace registration by ID. Keep files and session logs. Returns removed and project_id."
+    },
+    "dsh_rename_conversation": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "required": [
+          "session_id",
+          "title"
+        ]
+      },
+      "scope": "conversations:control",
+      "description": "Rename an existing native chat. Returns session_id and title."
+    },
+    "dsh_archive_conversation": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "archived": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "session_id",
+          "archived"
+        ]
+      },
+      "scope": "conversations:control",
+      "description": "Archive or restore a native chat without stopping activity. Returns session_id and archived."
+    },
+    "dsh_prompt_conversation": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100000
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "session_id",
+          "message"
+        ]
+      },
+      "scope": "conversations:control",
+      "description": "Queue text in a native chat using its own permissions. Returns accepted and request_id. Poll dsh_get_history for replies."
+    },
+    "dsh_describe_harness_settings": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "namespace": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "required": []
+      },
+      "scope": "harness:read",
+      "description": "List settings namespaces, or read a namespace including revision and safe values. Protected namespaces expose metadata only."
+    },
+    "dsh_update_harness_settings": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "namespace": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          },
+          "expected_revision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "operations": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "op",
+                "path"
+              ],
+              "properties": {
+                "op": {
+                  "enum": [
+                    "set",
+                    "unset"
+                  ]
+                },
+                "path": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 12,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 256
+                  }
+                },
+                "value": {}
+              }
+            }
+          }
+        },
+        "required": [
+          "namespace",
+          "expected_revision",
+          "operations"
+        ]
+      },
+      "scope": "harness:manage",
+      "description": "Apply native set or unset operations by field path. Returns namespace and revision."
     }
   }
 }

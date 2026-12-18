@@ -46,6 +46,8 @@ export function apply(ctx,raw) {
     status='starting'
     try {
       const snapshot = Object.fromEntries(Object.keys(raw).map(k=>[k,config[k]]))
+      // Re-evaluate owner switches for each MCP tools/list and tools/call.
+      Object.defineProperty(snapshot,'permissions',{get:()=>config.permissions})
       live = await listen(snapshot,auth,dispatch)
       started = new Date()
       const host = config.host.includes(':') ? '['+config.host+']' : config.host
@@ -60,6 +62,7 @@ export function apply(ctx,raw) {
   }
   async function control(a) {
     if (a.action==='createToken') return auth.create(a)
+    if (a.action==='setScopes') return auth.changeGrant(a.id,a.scopes)
     if (a.action==='removeExpiry') return auth.removeExpiry(a.id)
     if (a.action==='revokeToken') return auth.revoke(a.id)
     if (a.action==='regenerateToken') return auth.rotate(a.id)
@@ -84,12 +87,13 @@ export function apply(ctx,raw) {
         plugin_version:version,mcp_versions:protocols},counts:{workers_tracked:rows.length,
         workers_running:rows.filter(w=>w.status==='running').length},auth:{required:true,token_configured:n>0,token_count:n}}
     }
-    if (name==='dsh_get_capabilities') return {api_version:'2026-12-18.1',plugin_version:version,
+    if (name==='dsh_get_capabilities') return {api_version:'2026-12-18.2',plugin_version:version,
       dsh_version:'0.3.0-rc.4',mcp_versions:protocols,capabilities:{workers:!!workers},
       permissions:{scopes:g.scopes,features:p},limits:{max_concurrent_workers:config.maxConcurrentWorkers,
         max_wait_ms:config.wait.maxMs,max_batch_tasks:50,max_history_events:200,max_artifact_bytes:2097152},
       tools:names.filter(n=>allowed(n,g,p))}
     if (name==='dsh_get_logs') return {entries:logs.filter(l=>!l.owner || l.owner===g.id).map(({time,event})=>({time,event})).slice(-(a.limit??50))}
+    if (name.endsWith('_harness_settings')) return (await import('./src/harness.js')).harness(ctx,name,a)
     if (name==='dsh_get_settings') return settings(config)
     if (name==='dsh_update_settings') return update(ctx,config,a)
     if (/^dsh_(add|update|remove)_provider$/.test(name)) return (await import('./src/providers.js')).provider(ctx,name,a)

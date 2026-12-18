@@ -5,7 +5,8 @@ window.__ModuleLoader__.load({
     const ns = 'swarmMcp'
     const operator = ['server:read', 'workers:read', 'workers:control', 'filesystem:read', 'providers:read']
     const scopes = [...operator, 'workers:admin', 'providers:manage', 'settings:read',
-      'settings:manage', 'conversations:read', 'approvals:answer', 'subagents:control']
+      'settings:manage', 'conversations:read',
+      'conversations:control', 'projects:delete', 'harness:read', 'harness:manage', 'approvals:answer', 'subagents:control']
     const css = `
       .swarm-ui { display:flex; flex-direction:column; gap:16px; color:var(--dsw-alias-label-primary); font-size:13px }
       .swarm-ui section { display:flex; flex-direction:column; gap:10px; padding:16px; background:var(--dsw-alias-settings-card-fill); border:1px solid var(--dsw-alias-settings-card-stroke); border-radius:14px }
@@ -117,6 +118,8 @@ window.__ModuleLoader__.load({
       const form = (action, ...children) => h('form', {
         onSubmit(event) { event.preventDefault(); action(new FormData(event.currentTarget)) }
       }, h('section', null, ...children))
+      const scopeFields = selected => scopes.map(s => h('label', { key: s }, s,
+        h('input', { type: 'checkbox', name: 'scope', defaultChecked: selected.includes(s), value: s })))
       const clients = (server.tokens || []).filter(row => row.lastUsedAt)
         .sort((a,b) => b.lastUsedAt - a.lastUsedAt)
       const permissions = config.permissions || {}
@@ -138,7 +141,7 @@ window.__ModuleLoader__.load({
           server.endpoint && h('code', null, server.endpoint), submit('save'))),
         h('section', null, h('details', null, h('summary', null, t('permissions')),
           toggle('allowLan', config.allowLan),
-          ...['existingConversations', 'providerManagement', 'subagents', 'teamMode',
+          ...['projectDeletion', 'harnessSettings', 'existingConversations', 'providerManagement', 'subagents', 'teamMode',
             'questionAnswers', 'approvalResponses', 'settingsWrite'].map(k => toggle(k, permissions[k], 'permissions.')),
           h('label', null, t('filesystemAccess'), h('select', {
             disabled: busy, value: permissions.filesystemAccess,
@@ -153,12 +156,15 @@ window.__ModuleLoader__.load({
           h('label', null, t('timed'), h('input', {type: 'checkbox', checked: timed,
             onChange: e => setTimed(e.target.checked) })),
           timed ? field('days', 30, { type: 'number', min: 1, max: 365, required: true }) : h('small', null, t('forever')),
-          h('details', null, h('summary', null, t('scopes')), ...scopes.map(s => h('label', { key: s }, s,
-            h('input', { type: 'checkbox', name: 'scope', defaultChecked: operator.includes(s), value: s })))),
+          h('small', null, t('scopeWarning')),
+          h('details', null, h('summary', null, t('scopes')), ...scopeFields(scopes)),
           submit('createToken')),
         ...(server.tokens || []).map(token => h('section', { key: token.id },
           h('strong', null, token.label, ' · ', token.id),
           h('small', null, token.scopes.join(', '), ' · ', token.expiresAt === null ? t('forever') : new Date(token.expiresAt).toLocaleString()),
+          h('details', { key: token.scopes.join(',') }, h('summary', null, t('scopes')),
+            form(data => change({ action: 'setScopes', id: token.id, scopes: data.getAll('scope') }),
+              ...scopeFields(token.scopes), submit('setScopes'))),
           token.expiresAt !== null && button('removeExpiry', () => change({ action: 'removeExpiry', id: token.id })),
           h('div', null, ...['regenerateToken', 'revokeToken'].map(action => button(action, () => {
             if (window.confirm(t('confirm'))) change({ action, id: token.id })
@@ -181,7 +187,7 @@ window.__ModuleLoader__.load({
     return {
       inject: ['slots', 'locale', 'configForms', 'connection'],
       apply(ctx) {
-        ctx.effect(() => ctx.locale.register(ns, {"en":{"nav":"MCP Server","enabled":"Enable server","autoStart":"Start on launch","loading":"Loading…","disabled":"Disabled","stopped":"Stopped","starting":"Starting","running":"Running","stopping":"Stopping","error":"Unavailable","start":"Start","stop":"Stop","restart":"Restart","save":"Save","logs":"Recent events","host":"Host","port":"Port","createToken":"Create token","regenerateToken":"Rotate","revokeToken":"Revoke","days":"Days","label":"Client name","copy":"Copy","once":"Store this token now. It cannot be shown again.","dismiss":"Dismiss","confirm":"The old token will stop working. Continue?","failed":"Action failed. Check settings and recent events.","saved":"Done","restartRequired":"Restart to apply connection changes.","hint":"Create a token before starting. Bearer authentication is required.","permissions":"Access permissions","subagents":"Subagents","teamMode":"Team mode","existingConversations":"Existing conversations","providerManagement":"Provider management","questionAnswers":"Answer questions","approvalResponses":"Respond to approvals","settingsWrite":"Change settings","scopes":"Token scopes","allowLan":"Allow LAN (requires TLS)","filesystemAccess":"File access","none":"None","workspace":"Workspace","unrestricted":"Unrestricted","authentication":"Authentication","connection":"Connection settings","timed":"Set an expiry date","forever":"No expiry","removeExpiry":"Remove expiry","clients":"Connected clients","empty":"No client activity yet","recent":"Active in last 5 min","inactive":"Inactive","last":"Last activity"},"zh":{"nav":"MCP 服务器","enabled":"启用服务器","autoStart":"启动应用时运行","loading":"加载中…","disabled":"已禁用","stopped":"已停止","starting":"正在启动","running":"运行中","stopping":"正在停止","error":"不可用","start":"启动","stop":"停止","restart":"重启","save":"保存","logs":"最近事件","host":"主机","port":"端口","createToken":"创建令牌","regenerateToken":"轮换","revokeToken":"撤销","days":"天数","label":"客户端名称","copy":"复制","once":"请立即保存令牌。关闭后无法再次查看。","dismiss":"关闭","confirm":"旧令牌将失效，是否继续？","failed":"操作失败，请检查设置和最近事件。","saved":"已完成","restartRequired":"重启后连接设置生效。","hint":"请先创建令牌再启动。必须使用 Bearer 认证。","permissions":"访问权限","subagents":"子智能体","teamMode":"团队模式","existingConversations":"已有会话","providerManagement":"管理提供商","questionAnswers":"回答问题","approvalResponses":"响应审批","settingsWrite":"修改设置","scopes":"令牌权限","allowLan":"允许局域网访问（需要 TLS）","filesystemAccess":"文件访问","none":"无","workspace":"工作区","unrestricted":"无限制","authentication":"身份验证","connection":"连接设置","timed":"设置有效期","forever":"永不过期","removeExpiry":"取消到期时间","clients":"连接的客户端","empty":"暂无客户端活动","recent":"最近 5 分钟内活跃","inactive":"非活跃","last":"上次活动"}}), 'MCP Server locales')
+        ctx.effect(() => ctx.locale.register(ns, {"en":{"nav":"MCP Server","enabled":"Enable server","autoStart":"Start on launch","loading":"Loading…","disabled":"Disabled","stopped":"Stopped","starting":"Starting","running":"Running","stopping":"Stopping","error":"Unavailable","start":"Start","stop":"Stop","restart":"Restart","save":"Save","logs":"Recent events","host":"Host","port":"Port","createToken":"Create token","regenerateToken":"Rotate","revokeToken":"Revoke","days":"Days","label":"Client name","copy":"Copy","once":"Store this token now. It cannot be shown again.","dismiss":"Dismiss","confirm":"The old token will stop working. Continue?","failed":"Action failed. Check settings and recent events.","saved":"Done","restartRequired":"Restart to apply connection changes.","hint":"Create a token before starting. Bearer authentication is required.","permissions":"Access permissions","subagents":"Subagents","teamMode":"Team mode","setScopes":"Save permissions","projectDeletion":"Remove workspaces (keep files)","harnessSettings":"Harness settings access","existingConversations":"Existing conversations","providerManagement":"Provider management","questionAnswers":"Answer questions","approvalResponses":"Respond to approvals","settingsWrite":"Change settings","scopeWarning":"All permissions are selected by default, including personal chats and settings. Expand token scopes to restrict this client.","scopes":"Token scopes","allowLan":"Allow LAN (requires TLS)","filesystemAccess":"File access","none":"None","workspace":"Workspace","unrestricted":"Unrestricted","authentication":"Authentication","connection":"Connection settings","timed":"Set an expiry date","forever":"No expiry","removeExpiry":"Remove expiry","clients":"Connected clients","empty":"No client activity yet","recent":"Active in last 5 min","inactive":"Inactive","last":"Last activity"},"zh":{"nav":"MCP 服务器","enabled":"启用服务器","autoStart":"启动应用时运行","loading":"加载中…","disabled":"已禁用","stopped":"已停止","starting":"正在启动","running":"运行中","stopping":"正在停止","error":"不可用","start":"启动","stop":"停止","restart":"重启","save":"保存","logs":"最近事件","host":"主机","port":"端口","createToken":"创建令牌","regenerateToken":"轮换","revokeToken":"撤销","days":"天数","label":"客户端名称","copy":"复制","once":"请立即保存令牌。关闭后无法再次查看。","dismiss":"关闭","confirm":"旧令牌将失效，是否继续？","failed":"操作失败，请检查设置和最近事件。","saved":"已完成","restartRequired":"重启后连接设置生效。","hint":"请先创建令牌再启动。必须使用 Bearer 认证。","permissions":"访问权限","subagents":"子智能体","teamMode":"团队模式","setScopes":"保存权限","projectDeletion":"移除工作区（保留文件）","harnessSettings":"访问 Harness 设置","existingConversations":"已有会话","providerManagement":"管理提供商","questionAnswers":"回答问题","approvalResponses":"响应审批","settingsWrite":"修改设置","scopeWarning":"默认选择所有权限，包括个人对话和设置。展开令牌权限可限制此客户端。","scopes":"令牌权限","allowLan":"允许局域网访问（需要 TLS）","filesystemAccess":"文件访问","none":"无","workspace":"工作区","unrestricted":"无限制","authentication":"身份验证","connection":"连接设置","timed":"设置有效期","forever":"永不过期","removeExpiry":"取消到期时间","clients":"连接的客户端","empty":"暂无客户端活动","recent":"最近 5 分钟内活跃","inactive":"非活跃","last":"上次活动"}}), 'MCP Server locales')
         const t = ctx.locale.bind(ns)
         const form = ctx.configForms.get('swarm-mcp-server')
         const slot = (name, component, options) => ctx.slots.inject(name, () => ctx.slots.register({

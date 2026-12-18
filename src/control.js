@@ -1,18 +1,22 @@
 const operator = ['server:read', 'workers:read', 'workers:control', 'filesystem:read', 'providers:read']
 const supported = new Set([...operator, 'workers:admin', 'providers:manage', 'settings:read',
-  'settings:manage', 'conversations:read', 'approvals:answer', 'subagents:control'])
+  'settings:manage', 'conversations:read',
+  'conversations:control', 'projects:delete', 'harness:read', 'harness:manage', 'approvals:answer', 'subagents:control'])
 
 function parseAction(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return
-  const { action, label, days = 30, scopes = operator, id } = body
+  const { action, label, days = 30, scopes = [...supported], id } = body
   const only = (...keys) => Object.keys(body).every(k => k === 'action' || keys.includes(k))
   if (['start', 'stop', 'restart'].includes(action) && only()) return { action }
   if (['regenerateToken', 'revokeToken', 'removeExpiry'].includes(action) && only('id') &&
       typeof id === 'string' && /^[a-f0-9]{8}$/.test(id)) return { action, id }
+  const validScopes = Array.isArray(scopes) && scopes.length && scopes.length === new Set(scopes).size &&
+    scopes.every(s => supported.has(s))
+  if (action === 'setScopes' && only('id','scopes') && typeof id === 'string' &&
+      /^[a-f0-9]{8}$/.test(id) && Object.hasOwn(body,'scopes') && validScopes) return { action, id, scopes }
   if (action === 'createToken' && only('label', 'days', 'scopes') &&
       typeof label === 'string' && label.trim() && label.length <= 64 && !/[\p{Cc}]|dshmcp_/iu.test(label) &&
-      (days === null || Number.isInteger(days) && days > 0 && days <= 365) && Array.isArray(scopes) &&
-      scopes.length && scopes.length === new Set(scopes).size && scopes.every(s => supported.has(s))) {
+      (days === null || Number.isInteger(days) && days > 0 && days <= 365) && validScopes) {
     return { action, label: label.trim(), days, scopes: [...scopes] }
   }
 }

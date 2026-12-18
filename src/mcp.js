@@ -12,6 +12,10 @@ function input(name,input) {
 export function allowed(name, grant, p, a = {}) {
   const has = s => grant.scopes.includes(s)
   if (!has(catalog.tools[name].scope)) return false
+  if (name === 'dsh_delete_project' && !p.projectDeletion) return false
+  if (name.endsWith('_conversation') && !(p.existingConversations && has('conversations:read'))) return false
+  if (name.endsWith('_harness_settings') && !(p.harnessSettings && has('harness:read'))) return false
+  if (name === 'dsh_update_harness_settings' && !p.settingsWrite) return false
   if (name === 'dsh_update_settings' && !p.settingsWrite) return false
   if ((catalog.tools[name].scope === 'providers:manage' || a.refresh) &&
       !(p.providerManagement && has('providers:manage'))) return false

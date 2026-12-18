@@ -283,6 +283,68 @@ export function createWorkers(ctx, config) {
     if (disposed) fail('server_stopped')
     if (['dsh_list_providers', 'dsh_list_models', 'dsh_get_model_capabilities'].includes(name)) return catalog(ctx, name, a)
     if (name === 'dsh_list_projects') return paginate('projects', ctx.workspaceRegistry.list().map(project), a)
+    if (name === 'dsh_delete_project') {
+      const workspace = ctx.workspaceRegistry.get(a.project_id)
+      if (!workspace) fail('project_not_found')
+      if (all().some(w => w.summary.project_id === a.project_id && busy(w.summary.status))) fail('project_busy')
+      await ctx.workspaceController.delete({ workspaceId: workspace.id })
+      if (ctx.workspaceRegistry.get(workspace.id)) fail('project_delete_failed')
+      return { project_id: workspace.id, removed: true, files_deleted: false }
+    }
+    const personal = !a.worker_id && a.session_id && ['dsh_get_session', 'dsh_get_history'].includes(name) &&
+      !all().some(w => w.summary.session_id === a.session_id)
+    if (name.endsWith('_conversation') || personal || (name === 'dsh_list_sessions' && a.scope === 'all')) {
+      if (!config.permissions.existingConversations || !g.scopes.includes('conversations:read')) fail('forbidden')
+      const controller = ctx.get('sessionController')
+      if (!controller) fail('existing_conversations_unavailable')
+      const { items } = await controller.list({}, AbortSignal.timeout(10000))
+      const managed = new Map(all().map(w => [w.summary.session_id, w]))
+      const projects = new Map()
+      for (const p of ctx.workspaceRegistry.list()) for (const sid of p.sessionIds) projects.set(sid, p.id)
+      const archived = new Set(ctx.workspaceRegistry.archivedSessionIds)
+      const rows = []
+      for (const item of items) {
+        const sid = item.sessionId
+        const w = managed.get(sid)
+        if (item.origin || item.parentSessionId || (w && !owns(w, g))) continue
+        const title = item.projections?.values.title
+        rows.push({ session_id: sid, title: typeof title === 'string' ? title : title?.title ?? w?.summary.name ?? '',
+          managed: !!w, worker_id: w?.summary.worker_id, project_id: projects.get(sid) ?? null, cwd: item.cwd,
+          updated_at: new Date(item.updatedAt).toISOString(), running: item.running,
+          status: archived.has(sid) ? 'archived' : item.running ? 'running' : 'idle' })
+      }
+      if (name === 'dsh_list_sessions') {
+        const matching = rows.filter(s => (!a.project_id || s.project_id === a.project_id) &&
+          (!a.query || s.title.includes(a.query)) && (!a.status || a.status === 'all' || a.status === s.status))
+        return { ...paginate('sessions', matching, a), scope: 'all' }
+      }
+      const sessionId = a.session_id
+      const row = rows.find(s => s.session_id === sessionId && !s.managed)
+      if (!row) fail('session_not_found')
+      if (name === 'dsh_get_session') return { ...row, origin: 'ordinary', state: { running: row.running } }
+      if (name === 'dsh_get_history') {
+        const snapshot = await ctx.sessionQuery.readSession(sessionId)
+        if (!snapshot) fail('session_not_found')
+        return history({ summary: row }, snapshot.events, a)
+      }
+      if (name === 'dsh_archive_conversation') {
+        if (row.running) fail('session_busy')
+        if (a.archived) await ctx.workspaceController.archiveSession({ sessionId, stopActivity: false })
+        else await ctx.workspaceController.unarchiveSession({ sessionId })
+        return { session_id: sessionId, archived: a.archived }
+      }
+      if (name === 'dsh_rename_conversation') {
+        const result = await controller.rename({ sessionId, title: a.title })
+        return { session_id: sessionId, title: result.title }
+      }
+      if (name !== 'dsh_prompt_conversation') fail('invalid_arguments')
+      if (row.status === 'archived' || row.running) fail('session_busy')
+      if (!a.message.trim()) fail('invalid_arguments')
+      const requestId = id('')
+      const result = await controller.prompt({ sessionId, requestId, mode: 'queue',
+        content: [{ type: 'text', text: a.message }] }, AbortSignal.timeout(10000))
+      return { session_id: sessionId, request_id: requestId, accepted: result.accepted }
+    }
     if (name === 'dsh_create_project') return createProject(ctx, a.path, a.title)
     if (name === 'dsh_open_project') {
       const path = a.path && await resolveDirectory(a.path)
@@ -303,7 +365,6 @@ export function createWorkers(ctx, config) {
     const selected = () => a.worker_ids ? a.worker_ids.map(worker_id => lookup({ worker_id }, g))
       : a.worker_id || a.session_id ? [lookup(a, g)] : all().filter(w => owns(w, g) && (!b || w.summary.batch_id === b.batch_id))
     if (name === 'dsh_list_workers' || name === 'dsh_list_sessions') {
-      if (a.scope === 'all') fail('existing_conversations_unavailable')
       const rows = selected().map(w => w.summary).filter(s =>
         (!a.project_id || s.project_id === a.project_id) && (!a.query || s.name.includes(a.query)) &&
         (a.include_closed || s.status !== 'closed') && (!a.status || a.status === 'all' ||

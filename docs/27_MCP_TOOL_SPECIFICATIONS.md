@@ -1,6 +1,6 @@
 # 27 — MCP tool specifications (normative catalog)
 
-**Status:** proposed, implementation-ready contract for the 34 tools exposed by `dsh-swarm-mcp-server`. This document is **normative for MCP tool names, inputs, outputs and semantics**; earlier deep-dive documents that show illustrative names (`worker_create`, `providers_list`, `dsh_create_session`, `dsh_followup`, `dsh_refresh_models`, etc.) are mapping material only. Architecture: 26_RECOMMENDED_ARCHITECTURE.md. Protocol: 14_MCP_SERVER_INTEGRATION.md. Native service evidence: 05_INTERNAL_APIS.md, 06_SERVICES_AND_EVENTS.md, 09_AGENT_MANAGEMENT.md, 13_SUBAGENT_CONTROL.md, 35_WORKER_QUESTIONS_AND_APPROVALS.md.
+**Status:** proposed, implementation-ready contract for the 40 tools exposed by `dsh-swarm-mcp-server`. This document is **normative for MCP tool names, inputs, outputs and semantics**; earlier deep-dive documents that show illustrative names (`worker_create`, `providers_list`, `dsh_create_session`, `dsh_followup`, `dsh_refresh_models`, etc.) are mapping material only. Architecture: 26_RECOMMENDED_ARCHITECTURE.md. Protocol: 14_MCP_SERVER_INTEGRATION.md. Native service evidence: 05_INTERNAL_APIS.md, 06_SERVICES_AND_EVENTS.md, 09_AGENT_MANAGEMENT.md, 13_SUBAGENT_CONTROL.md, 35_WORKER_QUESTIONS_AND_APPROVALS.md.
 
 ## 0. Catalog design and proposed-name mapping
 
@@ -24,7 +24,7 @@ Design rules:
 | — | **added `dsh_list_requests` and `dsh_answer_request`** because the brief requires answering worker clarification requests; approvals remain opt-in. Exact contract in 35_WORKER_QUESTIONS_AND_APPROVALS.md, summarized here. |
 | `dsh_configure_worker` (considered, not in brief) | not added; use `dsh_set_model`, `dsh_set_reasoning`, `dsh_set_subagent_policy`. |
 
-Total: **34 tools** in six groups:
+Total: **40 tools** in six groups:
 
 | Group | Tools |
 |---|---|
@@ -1158,7 +1158,7 @@ Provider **reads** are available to `providers:read` tokens; provider **writes**
 ### 6.4 `dsh_remove_provider`
 
 - **Purpose:** remove a pi-ai-configurable provider route; optionally delete a route-owned credential reference.
-- **Input schema:** `{ "type":"object","additionalProperties":false,"required":["route_id"],"properties":{ "route_id":{"type":"string"}, "delete_credential":{"type":"boolean","default":false}, "expected_revision":{"type":"string"}, "idempotency_key":{"type":"string"} } }`
+- **Input schema:** `{ "type":"object","additionalProperties":false,"required":["route_id"],"properties":{ "route_id":{"type":"string"}, "delete_credential":{"type":"boolean","default":false}, "restore_after_remove":{"type":"boolean","default":false}, "expected_revision":{"type":"string"}, "idempotency_key":{"type":"string"} } }`
 - **Output schema:** `{ "type":"object","required":["removed","route_id"],"properties":{ "removed":{"type":"boolean"},"route_id":{"type":"string"},"already_absent":{"type":"boolean"},"credential":{"type":["object","null"],"properties":{"ref":{"type":"string"},"deleted":{"type":"boolean"},"kept":{"type":"boolean"},"error":{"type":["object","null"]}}},"warning":{"type":["string","null"]} } }`
 - **Permissions:** `providers:manage` + feature `providerManagement`.
 - **Native mapping:** read current pi-ai profile via redacted settings descriptor; reject built-ins/non-pi-ai; `ctx.settings.mutate('llm-pi-ai', [{op:'unset', path:['providers', route_id]}], expectedRevision)`; if `delete_credential:true` and profile declares `apiKeyEnv` → `ctx.credentials.unset(credentialRef(ref))` after config removal; never delete shared ambient env vars; only configurable route. If route already absent → success `removed:true, already_absent:true` (idempotent).
@@ -1296,4 +1296,77 @@ Cross-cutting contracts: for each tool, schemas in this document are normative; 
 
 ### Implementation notes · 2026-12-18
 
-The first Windows build narrows provider writes to HTTPS or local HTTP and a unique route-owned credential reference DSH_SWARM_<ROUTE_NORMALIZED>_API_KEY. Existing shared refs, credential redirection and arbitrary headers are rejected. Only managed sessions are exposed. Artifact reads remain contained even with the unrestricted setting. The SDK lists tools according to grant and gate, so a client may see fewer than 34 tools. Request receipts are process-local. Do not assume retry deduplication for arbitrary mutating calls.
+The first Windows build narrows provider writes to HTTPS or local HTTP and a unique route-owned credential reference DSH_SWARM_<ROUTE_NORMALIZED>_API_KEY. Existing shared refs, credential redirection and arbitrary headers are rejected. See §9 for access to native chats. Artifact reads remain contained even with the unrestricted setting. The SDK lists tools according to grant and gate, so a client may see fewer than 40 tools. Request receipts are process-local. Do not assume retry deduplication for arbitrary mutating calls.
+
+## 9. Native administration extension (2026-12-18, rc.4)
+
+Owner-requested extension to the original 34 tools. All new scopes are opt-in. The existingConversations gate and conversations:read allow dsh_list_sessions(scope=all), dsh_get_session and dsh_get_history by session_id for native top-level chats. Managed worker ownership still applies. Writes also require conversations:control. Native messages run with the conversation’s own permissions, potentially full access. The projectDeletion gate controls removal. Harness settings require harnessSettings, and settingsWrite for changes. Reject stale revisions, secret fields, provider routes and changes to this plugin through generic settings.
+
+### 9.1 `dsh_delete_project`
+
+- **Purpose:** Remove a workspace registration by ID. Keep files and session logs. Returns removed and project_id.
+- **Permissions:** `projects:delete`
+- **Input schema:**
+
+```json
+{"type":"object","additionalProperties":false,"properties":{"project_id":{"type":"string","minLength":1,"maxLength":256}},"required":["project_id"]}
+```
+
+### 9.2 `dsh_rename_conversation`
+
+- **Purpose:** Rename an existing native chat. Returns session_id and title.
+- **Permissions:** `conversations:control`
+- **Input schema:**
+
+```json
+{"type":"object","additionalProperties":false,"properties":{"session_id":{"type":"string","minLength":1,"maxLength":256},"title":{"type":"string","minLength":1,"maxLength":256}},"required":["session_id","title"]}
+```
+
+### 9.3 `dsh_archive_conversation`
+
+- **Purpose:** Archive or restore a native chat without stopping activity. Returns session_id and archived.
+- **Permissions:** `conversations:control`
+- **Input schema:**
+
+```json
+{"type":"object","additionalProperties":false,"properties":{"session_id":{"type":"string","minLength":1,"maxLength":256},"archived":{"type":"boolean"}},"required":["session_id","archived"]}
+```
+
+### 9.4 `dsh_prompt_conversation`
+
+- **Purpose:** Queue text in a native chat using its own permissions. Returns accepted and request_id. Poll dsh_get_history for replies.
+- **Permissions:** `conversations:control`
+- **Input schema:**
+
+```json
+{"type":"object","additionalProperties":false,"properties":{"session_id":{"type":"string","minLength":1,"maxLength":256},"message":{"type":"string","minLength":1,"maxLength":100000},"idempotency_key":{"type":"string","minLength":1,"maxLength":128}},"required":["session_id","message"]}
+```
+
+### 9.5 `dsh_describe_harness_settings`
+
+- **Purpose:** List settings namespaces, or read a namespace including revision and safe values. Protected namespaces expose metadata only.
+- **Permissions:** `harness:read`
+- **Input schema:**
+
+```json
+{"type":"object","additionalProperties":false,"properties":{"namespace":{"type":"string","minLength":1,"maxLength":256}},"required":[]}
+```
+
+### 9.6 `dsh_update_harness_settings`
+
+- **Purpose:** Apply native set or unset operations by field path. Returns namespace and revision.
+- **Permissions:** `harness:manage`
+- **Input schema:**
+
+```json
+{"type":"object","additionalProperties":false,"properties":{"namespace":{"type":"string","minLength":1,"maxLength":256},"expected_revision":{"type":"integer","minimum":0},"operations":{"type":"array","minItems":1,"maxItems":50,"items":{"type":"object","additionalProperties":false,"required":["op","path"],"properties":{"op":{"enum":["set","unset"]},"path":{"type":"array","minItems":1,"maxItems":12,"items":{"type":"string","minLength":1,"maxLength":256}},"value":{}}}}},"required":["namespace","expected_revision","operations"]}
+```
+
+
+### Owner default update · 2026-12-18
+
+New local installs enable all feature switches under Access permissions. New tokens default to every current scope. Explicit scope lists and saved grants remain authoritative. Server switches can still block a granted feature. File access defaults to workspace. Listener activation, LAN, worker delegation and automatic approvals remain separate decisions.
+
+### Native provider lifecycle · rc.4
+
+For a configured custom provider, dsh_list_models with provider and refresh:true requests native discovery and returns candidates without changing the catalog. dsh_remove_provider with restore_after_remove:true temporarily unregisters and restores an unchanged user route using revision checks. This mode never deletes credentials and refuses redacted profiles. Avoid concurrent settings edits.

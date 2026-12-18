@@ -1,3 +1,4 @@
+import {isDeepStrictEqual} from 'node:util'
 import { fail } from './worker-native.js'
 
 const ns = 'llm-pi-ai'
@@ -34,6 +35,25 @@ export async function provider(ctx, name, args) {
   if (args.expected_revision !== undefined && String(current.revision) !== args.expected_revision) fail('settings_conflict')
   const remove = name === 'dsh_remove_provider'
   if (name === 'dsh_add_provider' && (active || previous)) fail('provider_exists')
+  if (remove && args.restore_after_remove) {
+    if (args.delete_credential || !previous || !row || !active) fail('invalid_arguments')
+    if (current.secrets?.some(s => s.set && s.path[0] === 'providers' && s.path[1] === id)) fail('protected_profile')
+    validate(previous)
+    const original = structuredClone(previous)
+    await write(undefined,current.revision)
+    const absent = !ctx.llm.listProviders().some(r => r.id === id)
+    try {
+      const state = describe()
+      if (state.user?.providers?.[id]) fail('settings_conflict')
+      await write(original,state.revision)
+    } catch (error) {
+      fail('provider_restore_failed')
+    }
+    const restored = describe()
+    if (!isDeepStrictEqual(restored.user?.providers?.[id],original) ||
+        !ctx.llm.listProviders().some(r => r.id === id)) fail('provider_restore_failed')
+    return {route_id:id, removed:absent, restored:true, revision:String(restored.revision)}
+  }
   if (!previous && remove) return {removed:true, route_id:id, already_absent:true, credential:null, warning:null}
   if (!previous && name === 'dsh_update_provider') fail('provider_not_found')
   // Only custom routes with an explicit, private reference may receive credentials.

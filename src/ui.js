@@ -5,7 +5,8 @@ window.__ModuleLoader__.load({
     const ns = 'swarmMcp'
     const operator = ['server:read', 'workers:read', 'workers:control', 'filesystem:read', 'providers:read']
     const scopes = [...operator, 'workers:admin', 'providers:manage', 'settings:read',
-      'settings:manage', 'conversations:read', 'approvals:answer', 'subagents:control']
+      'settings:manage', 'conversations:read',
+      'conversations:control', 'projects:delete', 'harness:read', 'harness:manage', 'approvals:answer', 'subagents:control']
     const css = `
       .swarm-ui { display:flex; flex-direction:column; gap:16px; color:var(--dsw-alias-label-primary); font-size:13px }
       .swarm-ui section { display:flex; flex-direction:column; gap:10px; padding:16px; background:var(--dsw-alias-settings-card-fill); border:1px solid var(--dsw-alias-settings-card-stroke); border-radius:14px }
@@ -117,6 +118,8 @@ window.__ModuleLoader__.load({
       const form = (action, ...children) => h('form', {
         onSubmit(event) { event.preventDefault(); action(new FormData(event.currentTarget)) }
       }, h('section', null, ...children))
+      const scopeFields = selected => scopes.map(s => h('label', { key: s }, s,
+        h('input', { type: 'checkbox', name: 'scope', defaultChecked: selected.includes(s), value: s })))
       const clients = (server.tokens || []).filter(row => row.lastUsedAt)
         .sort((a,b) => b.lastUsedAt - a.lastUsedAt)
       const permissions = config.permissions || {}
@@ -138,7 +141,7 @@ window.__ModuleLoader__.load({
           server.endpoint && h('code', null, server.endpoint), submit('save'))),
         h('section', null, h('details', null, h('summary', null, t('permissions')),
           toggle('allowLan', config.allowLan),
-          ...['existingConversations', 'providerManagement', 'subagents', 'teamMode',
+          ...['projectDeletion', 'harnessSettings', 'existingConversations', 'providerManagement', 'subagents', 'teamMode',
             'questionAnswers', 'approvalResponses', 'settingsWrite'].map(k => toggle(k, permissions[k], 'permissions.')),
           h('label', null, t('filesystemAccess'), h('select', {
             disabled: busy, value: permissions.filesystemAccess,
@@ -153,12 +156,15 @@ window.__ModuleLoader__.load({
           h('label', null, t('timed'), h('input', {type: 'checkbox', checked: timed,
             onChange: e => setTimed(e.target.checked) })),
           timed ? field('days', 30, { type: 'number', min: 1, max: 365, required: true }) : h('small', null, t('forever')),
-          h('details', null, h('summary', null, t('scopes')), ...scopes.map(s => h('label', { key: s }, s,
-            h('input', { type: 'checkbox', name: 'scope', defaultChecked: operator.includes(s), value: s })))),
+          h('small', null, t('scopeWarning')),
+          h('details', null, h('summary', null, t('scopes')), ...scopeFields(scopes)),
           submit('createToken')),
         ...(server.tokens || []).map(token => h('section', { key: token.id },
           h('strong', null, token.label, ' · ', token.id),
           h('small', null, token.scopes.join(', '), ' · ', token.expiresAt === null ? t('forever') : new Date(token.expiresAt).toLocaleString()),
+          h('details', { key: token.scopes.join(',') }, h('summary', null, t('scopes')),
+            form(data => change({ action: 'setScopes', id: token.id, scopes: data.getAll('scope') }),
+              ...scopeFields(token.scopes), submit('setScopes'))),
           token.expiresAt !== null && button('removeExpiry', () => change({ action: 'removeExpiry', id: token.id })),
           h('div', null, ...['regenerateToken', 'revokeToken'].map(action => button(action, () => {
             if (window.confirm(t('confirm'))) change({ action, id: token.id })

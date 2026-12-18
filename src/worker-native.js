@@ -69,6 +69,27 @@ export async function catalog(ctx, name, a) {
       return { ...ref, available: false, error: { code: 'model_unavailable', message: 'Model unavailable' } }
     }
   }
+  if (name === 'dsh_list_models' && a.refresh) {
+    if (!a.provider) fail('provider_required')
+    const row = llm.listConfigurableProviders().find(r => r.provider === a.provider)
+    const ns = 'llm-pi-ai'
+    if (row?.settingsNs !== ns || row.settingsPath?.[0] !== 'providers' ||
+        row.settingsPath[1] !== a.provider) fail('unsupported_provider_kind')
+    const profile = ctx.settings.describe({redactSecrets:true}).find(r => r.ns === ns)?.value?.providers?.[a.provider]
+    if (!profile?.baseURL) fail('discovery_unavailable')
+    const {baseURL, api} = profile
+    const url = URL.parse(baseURL)
+    if (!url || url.username || url.password || url.search || url.hash ||
+        !(url.protocol === 'https:' || (url.protocol === 'http:' && ['127.0.0.1','[::1]'].includes(url.hostname)))) fail('unsafe_endpoint')
+    try {
+      const found = await llm.discoverModels(ns, {provider:a.provider,baseURL,api}, AbortSignal.timeout(15000))
+      return { refreshed:true, failures:[], models:found.map(m => ({provider:a.provider, id:m.id,
+        name:m.name, context_window:m.contextWindow, default_max_tokens:m.maxTokens,
+        input_modalities:m.inputModalities, source:'discovery'})) }
+    } catch (error) {
+      fail('discovery_failed')
+    }
+  }
   const providers = [], models = [], failures = []
   for (const { id, name: label } of routes) {
     const p = { id, label, kind: id.startsWith('deepseek') ? 'deepseek' : 'other', configured: true }

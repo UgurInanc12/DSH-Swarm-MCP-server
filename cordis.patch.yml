@@ -11,11 +11,13 @@
         defaultModel: null
         defaultReasoningEffort: null
         permissions:
-          existingConversations: false
-          providerManagement: false
-          subagents: false
-          teamMode: false
+          projectDeletion: true
+          harnessSettings: true
+          existingConversations: true
+          providerManagement: true
+          subagents: true
+          teamMode: true
           questionAnswers: true
-          approvalResponses: false
+          approvalResponses: true
           filesystemAccess: workspace
-          settingsWrite: false
+          settingsWrite: true

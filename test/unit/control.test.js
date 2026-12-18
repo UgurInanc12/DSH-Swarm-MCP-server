@@ -5,12 +5,15 @@ import { runInNewContext } from 'node:vm'
 import { Config } from '../../src/config.js'
 import { registerControl } from '../../src/control.js'
 
-test('volatile configuration defaults deny privileged actions', () => {
+test('local feature switches default on while the listener and LAN stay off', () => {
   const c = Config({})
   assert.equal(c.enabled.get(), false)
   assert.equal(c.autoStart.get(), false)
   assert.equal(c.allowLan.get(), false)
-  assert.equal(c.permissions.get().approvalResponses, false)
+  for (const [key,value] of Object.entries(c.permissions.get())) {
+    assert.equal(value,key === 'filesystemAccess' ? 'workspace' : true,key)
+  }
+  assert.equal(Config({permissions:{settingsWrite:false}}).permissions.get().settingsWrite,false)
   assert.equal(c.permissions.get().questionAnswers, true)
   assert.equal(c.maxConcurrentWorkers.get(), 5)
   assert.equal(Config({ maxConcurrentWorkers: 30 }).maxConcurrentWorkers.get(), 30)
@@ -64,6 +67,10 @@ test('control route rejects invalid payloads and masks controller errors', async
   assert.equal((await post({ action: 'createToken', label: 'a'.repeat(5000) })).status, 413)
   const response = await post({ action: 'createToken', label: 'client' })
   assert.equal(response.headers.get('cache-control'), 'no-store')
-  assert.equal((await response.json()).value.scopes.includes('workers:admin'), false)
+  const scopes = (await response.json()).value.scopes
+  assert.equal(scopes.length,16)
+  assert(scopes.includes('workers:admin') && scopes.includes('projects:delete'))
+  const limited = await post({action:'createToken',label:'limited',scopes:['server:read']})
+  assert.deepEqual((await limited.json()).value.scopes,['server:read'])
   assert.doesNotMatch(await (await post({ action: 'stop' })).text(), /private/)
 })

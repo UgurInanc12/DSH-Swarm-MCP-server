@@ -48,6 +48,11 @@ function manage(command, ...args) {
 async function run(port) {
   let observed = false
   const provider = createProvider(async (req, res) => {
+    if (req.url === '/v1/models') {
+      res.writeHead(req.headers.authorization === 'Bearer dummy' ? 200 : 401, {'content-type':'application/json'})
+      res.end(JSON.stringify({data:[{id:'foo'},{id:'extra'}]}))
+      return
+    }
     let body = ''
     for await (const chunk of req) body += chunk
     observed ||= JSON.parse(body).messages.some(m=>m.role==='user' && JSON.stringify(m.content).includes('worker-ping')) && req.url === '/v1/chat/completions'
@@ -61,8 +66,26 @@ async function run(port) {
   }).listen(0,'127.0.0.1')
   await once(provider,'listening')
   const patch = join(scratch, 'test.yml')
-  writeFileSync(patch, JSON.stringify([{id:'swarm-mcp-server',config:{enabled:true,autoStart:false,port,
-    permissions:{providerManagement:true}}}]))
+  const fixture = mkdtempSync(join(scratch,'fixture-'))
+  writeFileSync(join(fixture,'package.json'),JSON.stringify({name:'dsh-chat-test-fixture',version:'0.0.1',
+    type:'module',main:'./index.js',engines:{dsh:'^0.3.0-rc.4'},dsh:{manifestVersion:1,bundle:{patch:'./cordis.patch.yml'}}}))
+  writeFileSync(join(fixture,'cordis.patch.yml'),'- insert:\n    - id: chat-test-fixture\n      name: dsh-chat-test-fixture\n')
+  writeFileSync(join(fixture,'index.js'), `
+    export const inject = ['connection','sessionController','agents']
+    export function apply(ctx) {
+      ctx.connection.fetch.register({
+        path:'/api/test-personal-chat', methods:['POST'], requestBody:'buffered',
+        async fetch() {
+          const {sessionId} = await ctx.sessionController.create({cwd:process.cwd()})
+          await ctx.agents.get(sessionId).model.select({provider:'scratch-provider',model:'foo'})
+          return Response.json({sessionId})
+        }
+      })
+    }
+  `)
+  manage('add','link:'+fixture,'--offline')
+  writeFileSync(patch, JSON.stringify([{id:'swarm-mcp-server',config:{enabled:true,autoStart:false,port,rateLimit:{burst:140},
+    permissions:{providerManagement:true,projectDeletion:true,existingConversations:true,harnessSettings:true,settingsWrite:true}}}]))
   const child = spawn(exe, [cli, 'web', '--patch', patch, '--no-open', '--host', '127.0.0.1', '--port', '0'], options)
   let log = ''
   for (const stream of [child.stdout, child.stderr]) stream.on('data', chunk => { log += chunk })
@@ -108,6 +131,7 @@ async function run(port) {
     assert.equal(json.result?.tools?.length,3)
     async function call(name,args={}) {
       const response = await post(true,'tools/call',{name,arguments:args})
+      assert.equal(response.status,200,name)
       const text = await response.text()
       const rpc = JSON.parse(text.startsWith('{') ? text : text.match(/^data: *(.*)$/m)?.[1])
       assert(rpc.result && !rpc.result.isError,name + ': ' + (rpc.result?.structuredContent?.error?.code ?? rpc.error?.code))
@@ -116,18 +140,43 @@ async function run(port) {
     await call('dsh_get_status')
     const [client] = (await owner()).tokens
     assert(client.lastUsedAt && client.expiresAt > Date.now())
+    await owner({action:'setScopes',id:client.id,scopes:['server:read','harness:read']})
+    assert((await call('dsh_describe_harness_settings')).sections.some(s=>s.namespace==='agent-loop'))
     await owner({action:'removeExpiry',id:client.id})
     assert.equal((await owner()).tokens[0].expiresAt,null)
     await call('dsh_get_status')
     console.log('PASS client activity and non-expiring credential with unchanged token')
     token = (await owner({action:'createToken',label:'test2',days:1,
-      scopes:['workers:control','workers:read','providers:manage']})).token
+      scopes:['workers:control','workers:read','providers:read','providers:manage','projects:delete','conversations:read',
+        'conversations:control','harness:read','harness:manage']})).token
 
+    const namespace = 'agent-loop'
+    const describe = () => call('dsh_describe_harness_settings', {namespace})
+    const initial = await describe()
+    const value = initial.values.maxParallelToolCalls + 1
+    const change = await call('dsh_update_harness_settings', {namespace, expected_revision:initial.revision,
+      operations:[{op:'set',path:['maxParallelToolCalls'],value}]})
+    assert.equal((await describe()).values.maxParallelToolCalls,value)
+    await call('dsh_update_harness_settings', {namespace, expected_revision:change.revision,
+      operations:[{op:'unset',path:['maxParallelToolCalls']}]})
+    assert.deepEqual((await describe()).values,initial.values)
+    console.log('PASS native settings read, set and reset')
+    const limitedToken = token
+    token = (await owner({action:'createToken',label:'default-client'})).token
+    assert.equal((await call('dsh_get_capabilities')).tools.length,40)
+    token = limitedToken
+    console.log('PASS new token has all 40 tools')
     const route_id = 'scratch-provider'
     const profile = {api:'openai-completions',baseURL:'http://127.0.0.1:'+provider.address().port+'/v1',
       models:[{id:'foo',name:'Foo',contextWindow:32000}],apiKeyEnv:'DSH_SWARM_SCRATCH_PROVIDER_API_KEY'}
     const added = await call('dsh_add_provider',{route_id,profile,api_key:'dummy'})
-    await call('dsh_update_provider',{route_id,profile:{...profile,displayName:'Scratch'},expected_revision:added.revision})
+    const discover = () => call('dsh_list_models',{provider:route_id,refresh:true})
+    assert.deepEqual((await discover()).models.map(m=>m.id),['foo','extra'])
+    const cycle = await call('dsh_remove_provider',{route_id,restore_after_remove:true,expected_revision:added.revision})
+    assert(cycle.removed && cycle.restored)
+    assert.equal((await discover()).models.length,2)
+    console.log('PASS authenticated discovery before and after route recreation')
+    await call('dsh_update_provider',{route_id,profile:{...profile,displayName:'Scratch'},expected_revision:cycle.revision})
     const {worker,policy} = await call('dsh_spawn',{cwd:mkdtempSync(join(scratch,'workspace-')),create_project:true,provider:route_id,model:'foo'})
     assert.match(worker.session_id,/^session-[a-f0-9-]{36}$/)
     assert(worker.project_id)
@@ -146,6 +195,35 @@ async function run(port) {
     assert.equal(result.final_text,'worker-pong')
     assert((await call('dsh_close',{worker_id})).closed)
     console.log('PASS native DSH worker → local stub provider → MCP result and close')
+    const seeded = await fetch(origin+'/api/test-personal-chat',{method:'POST',headers:{cookie,origin}})
+    assert.equal(seeded.status,200)
+    const {sessionId:session_id} = await seeded.json()
+    const chat = () => call('dsh_get_session',{session_id})
+    await call('dsh_rename_conversation',{session_id,title:'Personal'})
+    assert.equal((await chat()).title,'Personal')
+    assert((await call('dsh_prompt_conversation',{session_id,message:'personal-ping'})).accepted)
+    for (let i=0; i<40; i++) {
+      await delay(100)
+      if ((await call('dsh_get_history',{session_id})).events.some(e=>e.text==='worker-pong')) break
+    }
+    const history = (await call('dsh_get_history',{session_id})).events
+    assert(history.some(e=>e.text==='personal-ping') && history.some(e=>e.text==='worker-pong'))
+    for (let i=0; i<40 && (await chat()).running; i++) await delay(100)
+    for (const archived of [true,false]) {
+      await call('dsh_archive_conversation',{session_id,archived})
+      assert.equal((await chat()).status,archived?'archived':'idle')
+    }
+    console.log('PASS native user conversation rename, prompt, history, archive and restore')
+    const personal = (await call('dsh_list_sessions',{scope:'all',query:'Personal'})).sessions
+    assert(personal.some(s=>!s.managed && s.session_id===session_id))
+    const sessions = (await call('dsh_list_sessions',{scope:'all'})).sessions
+    assert(sessions.some(s=>s.managed && s.session_id===worker.session_id))
+    const project_id = worker.project_id
+    assert((await call('dsh_delete_project',{project_id})).removed)
+    assert(!(await call('dsh_list_projects')).projects.some(p=>p.project_id===project_id))
+    assert(existsSync(worker.cwd))
+    assert((await call('dsh_get_history',{worker_id})).events.length)
+    console.log('PASS workspace removed, directory and history retained')
     const removed = await call('dsh_remove_provider',{route_id,delete_credential:true})
     assert.equal(removed.credential?.deleted,true)
     assert(!JSON.stringify(await owner()).includes(token))

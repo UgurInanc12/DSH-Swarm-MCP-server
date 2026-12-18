@@ -2,7 +2,7 @@ import { randomBytes, createHash, timingSafeEqual } from 'node:crypto'
 
 const prefix = 'dsh-swarm-mcp-server/token-'
 const digest = secret => createHash('sha256').update(secret).digest()
-const known = new Set('server:read workers:read workers:control filesystem:read providers:read conversations:read providers:manage approvals:answer subagents:control settings:read settings:manage workers:admin'.split(' '))
+const known = new Set('server:read workers:read workers:control filesystem:read providers:read conversations:read conversations:control projects:delete harness:read harness:manage providers:manage approvals:answer subagents:control settings:read settings:manage workers:admin'.split(' '))
 const validScopes = s => Array.isArray(s) && s.length && s.every(x => known.has(x))
 
 export function tokens(store) {
@@ -37,19 +37,21 @@ export function tokens(store) {
     })
     return {ok:true}
   }
+  async function changeGrant(id, scopes) {
+    if (scopes !== undefined && !validScopes(scopes)) throw Error('invalid_scopes')
+    const previous = await get(id)
+    if (!previous) throw Error('unknown_token')
+    await store.modifyRecord(prefix + id, async current => {
+      const p = current?.payload
+      if (!p || p.tokenHash !== previous.tokenHash || p.revokedAt !== null ||
+          (p.expiresAt !== null && !(p.expiresAt > Date.now()))) throw Error('unknown_token')
+      return {...current, payload:{...p, ...(scopes ? {scopes:[...scopes]} : {expiresAt:null})}}
+    })
+    return {ok:true}
+  }
   return {
-    create, revoke,
-    async removeExpiry(id) {
-      const previous = await get(id)
-      if (!previous) throw Error('unknown_token')
-      await store.modifyRecord(prefix + id, async current => {
-        const p = current?.payload
-        if (!p || p.tokenHash !== previous.tokenHash || p.revokedAt !== null ||
-            (p.expiresAt !== null && !(p.expiresAt > Date.now()))) throw Error('unknown_token')
-        return {...current, payload:{...p, expiresAt:null}}
-      })
-      return {ok:true}
-    },
+    create, revoke, changeGrant,
+    removeExpiry: id => changeGrant(id),
     async rotate(id) {
       const p = await get(id)
       if (!p) throw Error("unknown_token")

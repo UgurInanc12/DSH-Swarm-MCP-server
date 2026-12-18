@@ -13,4 +13,5 @@ for (const [,name,body] of doc.matchAll(/^### \d+\.\d+ `(dsh_\w+)`([\s\S]*?)(?=^
     tools[name]={input,scope:body.match(/Permissions:\*\* `(.*?)`/)[1],description:body.match(/Purpose:\*\* (.*)/)?.[1]}
   } catch(e) {console.log(name,part?.slice(0,55),e.message.slice(0,70))}
 }
-if(Object.keys(tools).length===34)writeFileSync('src/catalog.json',JSON.stringify({defs,tools},null,2)+'\n')
+if(Object.keys(tools).length!==40)throw Error("Unexpected catalog size")
+writeFileSync('src/catalog.json',JSON.stringify({defs,tools},null,2)+'\n')
