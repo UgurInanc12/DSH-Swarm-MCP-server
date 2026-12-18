@@ -1,0 +1,1917 @@
+{
+  "defs": {
+    "WorkerRef": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "worker_id": {
+          "type": "string",
+          "pattern": "^w_[a-z0-9]{6,32}$"
+        },
+        "session_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "worker_id"
+          ]
+        },
+        {
+          "required": [
+            "session_id"
+          ]
+        }
+      ]
+    },
+    "Policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "subagents": {
+          "enum": [
+            "deny",
+            "allow"
+          ]
+        },
+        "team_mode": {
+          "enum": [
+            "deny",
+            "allow"
+          ]
+        },
+        "enforcement": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "delegation_tools_visible": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "team_effective": {
+          "type": "boolean"
+        },
+        "permission_preset": {
+          "type": "string"
+        },
+        "approval_policy": {
+          "enum": [
+            "ask",
+            "never"
+          ]
+        }
+      },
+      "required": [
+        "subagents",
+        "team_mode"
+      ]
+    },
+    "ModelSelection": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "provider": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        },
+        "reasoning_effort_requested": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reasoning_effort_effective": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "max_tokens": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 1
+        }
+      },
+      "required": [
+        "provider",
+        "model",
+        "reasoning_effort_requested",
+        "reasoning_effort_effective"
+      ]
+    },
+    "WorkerSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "worker_id": {
+          "type": "string"
+        },
+        "session_id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "idle",
+            "queued",
+            "running",
+            "needs_input",
+            "cancelling",
+            "error",
+            "interrupted",
+            "offline",
+            "closed"
+          ]
+        },
+        "project_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "cwd": {
+          "type": "string"
+        },
+        "batch_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "model": {
+          "$ref": "#/$defs/ModelSelection"
+        },
+        "policy": {
+          "$ref": "#/$defs/Policy"
+        },
+        "pending_request_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "last_error": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updated_at": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "worker_id",
+        "session_id",
+        "name",
+        "status",
+        "cwd",
+        "created_at",
+        "updated_at"
+      ]
+    },
+    "RunSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "run_id": {
+          "type": "string"
+        },
+        "worker_id": {
+          "type": "string"
+        },
+        "session_id": {
+          "type": "string"
+        },
+        "status": {
+          "enum": [
+            "queued",
+            "running",
+            "completed",
+            "error",
+            "aborted",
+            "blocked",
+            "max_tokens",
+            "interrupted",
+            "cancelled"
+          ]
+        },
+        "request_id": {
+          "type": "string"
+        },
+        "turn": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "started_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "ended_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "final_text": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "error": {
+          "type": [
+            "object",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "run_id",
+        "worker_id",
+        "session_id",
+        "status",
+        "request_id"
+      ]
+    },
+    "UsageSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "input_tokens_uncached": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "output_tokens": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cache_read_tokens": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "cache_write_tokens": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "reasoning_tokens": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "total_tokens": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "estimated_cost": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "amount": {
+              "type": "number"
+            },
+            "currency": {
+              "type": "string"
+            },
+            "status": {
+              "enum": [
+                "estimated",
+                "partial",
+                "unknown"
+              ]
+            },
+            "pricing_as_of": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "source": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "context": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "pressure_tokens": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "context_window": {
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          }
+        }
+      },
+      "required": [
+        "input_tokens_uncached",
+        "output_tokens",
+        "total_tokens"
+      ]
+    },
+    "Artifact": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "description": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "kind": {
+          "enum": [
+            "file",
+            "directory",
+            "unknown"
+          ]
+        },
+        "size_bytes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "sha256": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "exists": {
+          "type": "boolean"
+        },
+        "content": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "content_type": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "truncated": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "path",
+        "exists"
+      ]
+    },
+    "ChangedFile": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "additions": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "deletions": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "patch": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "path",
+        "status"
+      ]
+    },
+    "PendingRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "request_id": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "question",
+            "approval"
+          ]
+        },
+        "worker_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "session_id": {
+          "type": "string"
+        },
+        "tool_call_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "tool_name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "expires_at": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time"
+        },
+        "status": {
+          "enum": [
+            "pending",
+            "answered",
+            "declined",
+            "expired",
+            "cancelled",
+            "conflict"
+          ]
+        },
+        "payload": {
+          "type": "object"
+        }
+      },
+      "required": [
+        "request_id",
+        "kind",
+        "session_id",
+        "created_at",
+        "status",
+        "payload"
+      ]
+    }
+  },
+  "tools": {
+    "dsh_get_status": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      },
+      "scope": "server:read",
+      "description": "cheap authenticated health/liveness and summary for orchestration decisions."
+    },
+    "dsh_get_capabilities": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      },
+      "scope": "server:read",
+      "description": "machine-readable feature/permission/limit discovery; orchestrators must gate on this rather than infer from version."
+    },
+    "dsh_get_logs": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "level": {
+            "enum": [
+              "debug",
+              "info",
+              "warn",
+              "error"
+            ]
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 50
+          },
+          "after": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "opaque log cursor from previous call"
+          },
+          "worker_id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "server",
+              "request",
+              "worker",
+              "token",
+              "all"
+            ],
+            "default": "all"
+          }
+        }
+      },
+      "scope": "server:read",
+      "description": "bounded, redacted server/worker/request activity for troubleshooting."
+    },
+    "dsh_get_usage": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "worker_id": {
+            "type": "string"
+          },
+          "session_id": {
+            "type": "string"
+          },
+          "batch_id": {
+            "type": "string"
+          },
+          "since": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "group_by": {
+            "enum": [
+              "none",
+              "worker",
+              "model",
+              "day"
+            ],
+            "default": "none"
+          },
+          "include_runs": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "scope": "workers:read",
+      "description": "token consumption and estimated cost per worker/run/batch/model/server."
+    },
+    "dsh_get_settings": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {}
+      },
+      "scope": "settings:read",
+      "description": "read effective sanitized plugin settings and limits."
+    },
+    "dsh_update_settings": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "patch": {
+            "type": "object",
+            "description": "Partial settings; same keys as Config (enabled, host, port, allowLan, autoStart, maxConcurrentWorkers, defaultModel, defaultReasoningEffort, permissions, pricing). Unknown keys rejected."
+          },
+          "expected_revision": {
+            "type": "string",
+            "description": "Optional optimistic concurrency token from dsh_get_settings/configForms"
+          },
+          "idempotency_key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "patch"
+        ]
+      },
+      "scope": "settings:manage",
+      "description": "administrator update of persistent plugin settings through DSH ConfigEditor; never touches tokens/credentials."
+    },
+    "dsh_list_projects": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 50
+          },
+          "cursor": {
+            "type": "string"
+          },
+          "include_session_ids": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "scope": "workers:read",
+      "description": "list DSH Workspace records (projects) with directory and membership counts."
+    },
+    "dsh_create_project": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "Absolute existing directory; canonicalized by DSH."
+          },
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "idempotency_key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "scope": "workers:control",
+      "description": "register a project (Workspace) for an existing filesystem directory, optionally with a unique title."
+    },
+    "dsh_open_project": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "project_id": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "reveal": {
+            "type": "boolean",
+            "default": true,
+            "description": "Ask an attached owner UI to select the project; no-op if none."
+          },
+          "create_blank_session": {
+            "type": "boolean",
+            "default": false,
+            "description": "Ensure/return a blank native session in the project (custom; hidden from sidebar until selected)."
+          }
+        },
+        "anyOf": [
+          {
+            "required": [
+              "project_id"
+            ]
+          },
+          {
+            "required": [
+              "path"
+            ]
+          }
+        ]
+      },
+      "scope": "workers:control",
+      "description": "resolve a project for use and optionally show it in the attached native UI; returns project and an optional blank/idle session for it."
+    },
+    "dsh_list_sessions": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "scope": {
+            "enum": [
+              "managed",
+              "all"
+            ],
+            "default": "managed",
+            "description": "'all' requires conversations:read + existingConversations feature."
+          },
+          "project_id": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "all",
+              "running",
+              "idle",
+              "archived"
+            ],
+            "default": "all"
+          },
+          "query": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "Optional case-insensitive title/id substring (plugin-side filter)."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 50
+          },
+          "cursor": {
+            "type": "string"
+          }
+        }
+      },
+      "scope": "workers:read",
+      "description": "list native DSH sessions visible to the caller (managed workers, or all with private-conversation access)."
+    },
+    "dsh_get_session": {
+      "input": {
+        "$ref": "#/$defs/WorkerRef",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "worker_id": {
+            "type": "string"
+          },
+          "session_id": {
+            "type": "string"
+          }
+        }
+      },
+      "scope": "workers:read",
+      "description": "metadata, live state, model, policy, usage summary and pending request count for one session/worker."
+    },
+    "dsh_get_history": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "worker_id": {
+            "type": "string"
+          },
+          "session_id": {
+            "type": "string"
+          },
+          "after_seq": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Exclusive lower bound; omit for start of requested window."
+          },
+          "before_seq": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Exclusive upper bound."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 50
+          },
+          "order": {
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "default": "asc"
+          },
+          "include": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "messages",
+                "reasoning",
+                "tool_calls",
+                "tool_results",
+                "turn_events",
+                "lifecycle"
+              ]
+            },
+            "default": [
+              "messages",
+              "tool_calls",
+              "tool_results"
+            ]
+          },
+          "max_chars": {
+            "type": "integer",
+            "minimum": 128,
+            "maximum": 200000,
+            "default": 30000
+          }
+        }
+      },
+      "scope": "workers:read",
+      "description": "retrieve bounded conversation history and tool-call outcomes (including terminal command/exit summaries) for a worker or, with permission, an existing session."
+    },
+    "dsh_spawn": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "prompt": {
+            "type": "string",
+            "maxLength": 1000000,
+            "description": "Optional first user message. Omit to create an idle worker."
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "Descriptive label unique among active workers of this token; auto-generated if omitted."
+          },
+          "project_id": {
+            "type": "string",
+            "description": "Existing project; its canonical path is the worker cwd and the worker is attached to it."
+          },
+          "cwd": {
+            "type": "string",
+            "description": "Absolute existing directory. Mutually exclusive with project_id. Attaches to an existing project with the same canonical path; otherwise ungrouped unless create_project is true."
+          },
+          "create_project": {
+            "type": "boolean",
+            "default": false,
+            "description": "With cwd: create a project for it if none exists, then attach."
+          },
+          "project_title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120,
+            "description": "Optional title when create_project is true."
+          },
+          "provider": {
+            "type": "string",
+            "description": "LLM provider route id. Must be paired with model; omit both for configured default worker model."
+          },
+          "model": {
+            "type": "string",
+            "description": "Model id for provider."
+          },
+          "reasoning_effort": {
+            "type": "string",
+            "description": "Adapter-owned effort id (e.g. off, low, high, max). Omit for model/adapter default."
+          },
+          "max_tokens": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Optional output-token cap for this worker."
+          },
+          "subagents": {
+            "enum": [
+              "deny",
+              "allow"
+            ],
+            "default": "deny",
+            "description": "Allow native subagent tools for this worker. 'allow' requires permissions.subagents and subagents:control scope."
+          },
+          "team_mode": {
+            "enum": [
+              "deny",
+              "allow"
+            ],
+            "default": "deny",
+            "description": "Enable native Agent Teams for this worker. 'allow' requires permissions.teamMode and subagents:control scope."
+          },
+          "permission_preset": {
+            "type": "string",
+            "description": "Optional native permission preset name (e.g. read-only, workspace-write, danger-full-access). Defaults to config workerPermissionPreset (workspace-write). Applied before first prompt; must exist in the live permissionPresets service."
+          },
+          "approval_policy": {
+            "enum": [
+              "ask",
+              "never"
+            ],
+            "description": "Optional native approval policy. Defaults to config workerApprovalPolicy (never). 'ask' allows native UI/approval broker to answer; 'never' fails closed for out-of-sandbox actions."
+          },
+          "isolation": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "mode": {
+                "enum": [
+                  "shared",
+                  "worktree"
+                ],
+                "default": "shared"
+              },
+              "name": {
+                "type": "string",
+                "description": "Worktree branch/pool name (default generated)."
+              },
+              "from": {
+                "type": "string",
+                "description": "Base ref/commit; default HEAD."
+              },
+              "fetch": {
+                "type": "boolean",
+                "default": false
+              }
+            }
+          },
+          "wait": {
+            "type": "boolean",
+            "default": false,
+            "description": "If true and prompt is provided, wait up to timeout_ms for settlement; returns pending:true if still running."
+          },
+          "timeout_ms": {
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 60000,
+            "description": "Only used with wait:true; clamped to the server wait ceiling."
+          },
+          "idempotency_key": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        }
+      },
+      "scope": "workers:control",
+      "description": "create an independent native DSH worker (Session + Agent), optionally attaching a project, per-worker model/reasoning/policy/isolation, and optionally deliver the first prompt."
+    },
+    "dsh_batch": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "tasks"
+        ],
+        "properties": {
+          "tasks": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "prompt"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,31}$"
+                },
+                "prompt": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 1000000
+                },
+                "name": {
+                  "type": "string"
+                },
+                "depends_on": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "uniqueItems": true
+                },
+                "project_id": {
+                  "type": "string"
+                },
+                "cwd": {
+                  "type": "string"
+                },
+                "provider": {
+                  "type": "string"
+                },
+                "model": {
+                  "type": "string"
+                },
+                "reasoning_effort": {
+                  "type": "string"
+                },
+                "max_tokens": {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                "subagents": {
+                  "enum": [
+                    "deny",
+                    "allow"
+                  ]
+                },
+                "team_mode": {
+                  "enum": [
+                    "deny",
+                    "allow"
+                  ]
+                },
+                "permission_preset": {
+                  "type": "string"
+                },
+                "approval_policy": {
+                  "enum": [
+                    "ask",
+                    "never"
+                  ]
+                },
+                "isolation": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "project_id": {
+            "type": "string"
+          },
+          "cwd": {
+            "type": "string"
+          },
+          "create_project": {
+            "type": "boolean",
+            "default": false
+          },
+          "project_title": {
+            "type": "string"
+          },
+          "defaults": {
+            "type": "object",
+            "description": "Optional provider, model, reasoning_effort, max_tokens, subagents, team_mode applied to tasks that omit them"
+          },
+          "max_concurrency": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Cannot exceed configured maxConcurrentWorkers; defaults to it"
+          },
+          "wait": {
+            "type": "boolean",
+            "default": false
+          },
+          "timeout_ms": {
+            "type": "integer",
+            "maximum": 60000
+          },
+          "idempotency_key": {
+            "type": "string"
+          }
+        }
+      },
+      "scope": "workers:control",
+      "description": "schedule a batch DAG of worker tasks with dependencies and bounded concurrency."
+    },
+    "dsh_send_message": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "worker_id": {
+            "type": "string"
+          },
+          "session_id": {
+            "type": "string"
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1000000
+          },
+          "mode": {
+            "enum": [
+              "queue",
+              "steer"
+            ],
+            "default": "queue",
+            "description": "queue starts/queues a new turn; steer inserts at the next step of the running turn (or starts a turn if idle)."
+          },
+          "wait": {
+            "type": "boolean",
+            "default": false
+          },
+          "timeout_ms": {
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 60000
+          },
+          "idempotency_key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "anyOf": [
+          {
+            "required": [
+              "worker_id"
+            ]
+          },
+          {
+            "required": [
+              "session_id"
+            ]
+          }
+        ]
+      },
+      "scope": "workers:control",
+      "description": "deliver a follow-up/steering message to an existing worker, or continue an existing native session (with permission). Replaces separate `followup`."
+    },
+    "dsh_wait": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "worker_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "maxItems": 50
+          },
+          "worker_id": {
+            "type": "string"
+          },
+          "session_id": {
+            "type": "string"
+          },
+          "batch_id": {
+            "type": "string"
+          },
+          "mode": {
+            "enum": [
+              "all",
+              "any"
+            ],
+            "default": "all",
+            "description": "all: wait until every target settles/needs input; any: first target does."
+          },
+          "stop_on_input": {
+            "type": "boolean",
+            "default": true,
+            "description": "Treat a pending question/approval as a wait outcome."
+          },
+          "timeout_ms": {
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 60000,
+            "default": 20000
+          },
+          "include_results": {
+            "type": "boolean",
+            "default": false
+          },
+          "include_usage": {
+            "type": "boolean",
+            "default": false
+          }
+        }
+      },
+      "scope": "workers:read",
+      "description": "bounded wait for one or more workers/sessions/batches to settle or need input; never cancels work."
+    },
+    "dsh_status": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "worker_id": {
+            "type": "string"
+          },
+          "session_id": {
+            "type": "string"
+          },
+          "worker_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50
+          },
+          "batch_id": {
+            "type": "string"
+          },
+          "include_usage": {
+            "type": "boolean",
+            "default": false
+          },
+          "include_requests": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      },
+      "scope": "workers:read",
+      "description": "detailed snapshot of one or more workers/sessions or a batch: lifecycle, run, queue, pending input, policy, model and optionally usage."
+    },
+    "dsh_result": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "worker_id": {
+            "type": "string"
+          },
+          "session_id": {
+            "type": "string"
+          },
+          "run_id": {
+            "type": "string"
+          },
+          "wait": {
+            "type": "boolean",
+            "default": false
+          },
+          "timeout_ms": {
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 60000,
+            "default": 20000
+          },
+          "include_usage": {
+            "type": "boolean",
+            "default": true
+          },
+          "include_artifacts": {
+            "type": "boolean",
+            "default": false
+          },
+          "max_chars": {
+            "type": "integer",
+            "minimum": 256,
+            "maximum": 200000,
+            "default": 20000
+          }
+        },
+        "anyOf": [
+          {
+            "required": [
+              "worker_id"
+            ]
+          },
+          {
+            "required": [
+              "session_id"
+            ]
+          }
+        ]
+      },
+      "scope": "workers:read",
+      "description": "retrieve the structured result envelope for the latest (or specified) run of a worker/session; optionally wait up to bounded timeout."
+    },
+    "dsh_cancel": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "worker_id": {
+            "type": "string"
+          },
+          "session_id": {
+            "type": "string"
+          },
+          "worker_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50
+          },
+          "batch_id": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500,
+            "default": "cancelled by external orchestrator"
+          },
+          "keep_inbox": {
+            "type": "boolean",
+            "default": true,
+            "description": "Keep queued follow-ups for a later wake; false clears the inbox first."
+          },
+          "wait": {
+            "type": "boolean",
+            "default": false
+          },
+          "timeout_ms": {
+            "type": "integer",
+            "maximum": 60000
+          },
+          "idempotency_key": {
+            "type": "string"
+          }
+        }
+      },
+      "scope": "workers:control",
+      "description": "request cooperative cancellation of the active turn for one worker/session, a list of workers, or all non-terminal tasks of a batch; optionally wait bounded for settlement."
+    },
+    "dsh_close": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "worker_id"
+        ],
+        "properties": {
+          "worker_id": {
+            "type": "string"
+          },
+          "stop_running": {
+            "type": "boolean",
+            "default": true,
+            "description": "Cancel an active turn before disposal. If false and running, returns worker_busy."
+          },
+          "archive_session": {
+            "type": "boolean",
+            "default": false,
+            "description": "Also archive the native Session in DSH (durable hide; files/logs kept)."
+          },
+          "cleanup_worktree": {
+            "enum": [
+              "leave",
+              "if_clean"
+            ],
+            "default": "leave",
+            "description": "Worktree cleanup is conservative; 'if_clean' removes only a clean unreferenced checkout if native support permits."
+          },
+          "idempotency_key": {
+            "type": "string"
+          }
+        }
+      },
+      "scope": "workers:control",
+      "description": "close a managed worker: cancel if needed, dispose our owned Agent handle, free capacity, keep the native Session (optionally archive it), optionally clean a worker-created worktree."
+    },
+    "dsh_list_workers": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "enum": [
+              "all",
+              "active",
+              "idle",
+              "running",
+              "needs_input",
+              "closed",
+              "error",
+              "interrupted",
+              "offline"
+            ],
+            "default": "active"
+          },
+          "batch_id": {
+            "type": "string"
+          },
+          "include_closed": {
+            "type": "boolean",
+            "default": false
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 50
+          },
+          "cursor": {
+            "type": "string"
+          }
+        }
+      },
+      "scope": "workers:read",
+      "description": "compact list of plugin-managed workers for the caller."
+    },
+    "dsh_set_model": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "worker_id": {
+            "type": "string"
+          },
+          "session_id": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "reasoning_effort": {
+            "type": "string",
+            "description": "Optional; omit to use the new model's default effort."
+          },
+          "idempotency_key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "model"
+        ],
+        "anyOf": [
+          {
+            "required": [
+              "worker_id"
+            ]
+          },
+          {
+            "required": [
+              "session_id"
+            ]
+          }
+        ]
+      },
+      "scope": "workers:control",
+      "description": "change the model (and optionally reasoning effort) for one managed worker without touching the global default."
+    },
+    "dsh_set_reasoning": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "worker_id": {
+            "type": "string"
+          },
+          "session_id": {
+            "type": "string"
+          },
+          "reasoning_effort": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Effort id; null clears explicit effort so the model default resolves."
+          },
+          "idempotency_key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "reasoning_effort"
+        ],
+        "anyOf": [
+          {
+            "required": [
+              "worker_id"
+            ]
+          },
+          {
+            "required": [
+              "session_id"
+            ]
+          }
+        ]
+      },
+      "scope": "workers:control",
+      "description": "change only the reasoning effort for a managed worker, keeping its current provider/model."
+    },
+    "dsh_set_subagent_policy": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "worker_id": {
+            "type": "string"
+          },
+          "session_id": {
+            "type": "string"
+          },
+          "subagents": {
+            "enum": [
+              "deny",
+              "allow"
+            ],
+            "description": "Only 'deny' can be applied to an existing worker; 'allow' is accepted only when already allow (no-op)."
+          },
+          "team_mode": {
+            "enum": [
+              "deny",
+              "allow"
+            ],
+            "description": "Only 'deny' can be applied to an existing worker; 'allow' is accepted only when already allow (no-op)."
+          },
+          "idempotency_key": {
+            "type": "string"
+          }
+        },
+        "anyOf": [
+          {
+            "required": [
+              "worker_id"
+            ]
+          },
+          {
+            "required": [
+              "session_id"
+            ]
+          }
+        ]
+      },
+      "scope": "workers:control",
+      "description": "inspect or tighten a managed worker's native delegation/Team policy. **Enabling requires a new worker** created with `subagents:\"allow\"` / `team_mode:\"allow\"`."
+    },
+    "dsh_get_changes": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "worker_id": {
+            "type": "string"
+          },
+          "session_id": {
+            "type": "string"
+          },
+          "include_patch": {
+            "type": "boolean",
+            "default": false,
+            "description": "Include bounded unified diff text per text file."
+          },
+          "max_files": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 50
+          },
+          "max_bytes": {
+            "type": "integer",
+            "minimum": 1024,
+            "maximum": 1048576,
+            "default": 100000,
+            "description": "Total patch/text budget across files."
+          },
+          "path_prefix": {
+            "type": "string",
+            "description": "Optional workspace-relative path prefix filter."
+          }
+        },
+        "anyOf": [
+          {
+            "required": [
+              "worker_id"
+            ]
+          },
+          {
+            "required": [
+              "session_id"
+            ]
+          }
+        ]
+      },
+      "scope": "filesystem:read",
+      "description": "inspect files changed by a worker's work (Git status/diff against a baseline or live DSH workspace-change summary) without modifying the repository."
+    },
+    "dsh_get_artifacts": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "worker_id": {
+            "type": "string"
+          },
+          "session_id": {
+            "type": "string"
+          },
+          "include_content": {
+            "type": "boolean",
+            "default": false
+          },
+          "include_changed": {
+            "type": "boolean",
+            "default": false,
+            "description": "Also list changed files as metadata-only entries (no content)."
+          },
+          "max_files": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100,
+            "default": 20
+          },
+          "max_bytes": {
+            "type": "integer",
+            "minimum": 1024,
+            "maximum": 2097152,
+            "default": 262144,
+            "description": "Total content budget when include_content is true."
+          }
+        },
+        "anyOf": [
+          {
+            "required": [
+              "worker_id"
+            ]
+          },
+          {
+            "required": [
+              "session_id"
+            ]
+          }
+        ]
+      },
+      "scope": "filesystem:read",
+      "description": "list (and optionally read bounded text of) files a worker explicitly presented as deliverables, plus optional changed-file metadata."
+    },
+    "dsh_list_providers": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "include_profiles": {
+            "type": "boolean",
+            "default": false,
+            "description": "Include non-secret profile fields for configurable pi-ai routes."
+          }
+        }
+      },
+      "scope": "providers:read",
+      "description": "enumerate available/default routes and whether they are configurable."
+    },
+    "dsh_add_provider": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "route_id",
+          "profile"
+        ],
+        "properties": {
+          "route_id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{1,47}$",
+            "description": "Provider route key; must not already exist."
+          },
+          "profile": {
+            "type": "object",
+            "description": "DSH llm-pi-ai provider profile: displayName?, apiKeyEnv?, api (openai-completions|openai-responses|anthropic-messages|google-generative-ai), baseURL, models[] (non-empty for custom routes), modelOverrides?, reasoning?, compat?, retryPolicy?, thinkingBudgets? … validated by installed DSH schema."
+          },
+          "api_key": {
+            "type": "string",
+            "description": "Optional write-only secret. Requires profile.apiKeyEnv; stored via ctx.credentials.set(ref); never returned or logged."
+          },
+          "idempotency_key": {
+            "type": "string"
+          }
+        }
+      },
+      "scope": "providers:manage",
+      "description": "add a pi-ai-configurable provider route (optionally storing a write-only API key)."
+    },
+    "dsh_update_provider": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "route_id",
+          "profile"
+        ],
+        "properties": {
+          "route_id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9-]{1,47}$",
+            "description": "Existing configurable route"
+          },
+          "profile": {
+            "type": "object",
+            "description": "DSH llm-pi-ai provider profile: displayName?, apiKeyEnv?, api (openai-completions|openai-responses|anthropic-messages|google-generative-ai), baseURL, models[] (non-empty for custom routes), modelOverrides?, reasoning?, compat?, retryPolicy?, thinkingBudgets? … validated by installed DSH schema."
+          },
+          "api_key": {
+            "type": "string",
+            "description": "Optional write-only secret. Requires profile.apiKeyEnv; stored via ctx.credentials.set(ref); never returned or logged."
+          },
+          "idempotency_key": {
+            "type": "string"
+          },
+          "expected_revision": {
+            "type": "string"
+          }
+        }
+      },
+      "scope": "providers:manage",
+      "description": "replace the profile of an existing pi-ai-configurable provider route (including models/reasoning levels), optionally updating its write-only API key."
+    },
+    "dsh_remove_provider": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "route_id"
+        ],
+        "properties": {
+          "route_id": {
+            "type": "string"
+          },
+          "delete_credential": {
+            "type": "boolean",
+            "default": false
+          },
+          "expected_revision": {
+            "type": "string"
+          },
+          "idempotency_key": {
+            "type": "string"
+          }
+        }
+      },
+      "scope": "providers:manage",
+      "description": "remove a pi-ai-configurable provider route; optionally delete a route-owned credential reference."
+    },
+    "dsh_list_models": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "provider": {
+            "type": "string",
+            "description": "Optional provider route filter."
+          },
+          "refresh": {
+            "type": "boolean",
+            "default": false,
+            "description": "Ask pi-ai discovery for current candidates without persisting; unsupported routes report refreshed:false."
+          },
+          "include_reasoning": {
+            "type": "boolean",
+            "default": true
+          }
+        }
+      },
+      "scope": "providers:read",
+      "description": "enumerate models per provider with reasoning metadata and capabilities; optional discovery refresh for pi-ai routes (replaces `dsh_refresh_models`)."
+    },
+    "dsh_get_model_capabilities": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "provider",
+          "model"
+        ],
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          }
+        }
+      },
+      "scope": "providers:read",
+      "description": "exact model metadata and supported reasoning efforts before spawn/configuration."
+    },
+    "dsh_list_requests": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "worker_id": {
+            "type": "string"
+          },
+          "session_id": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "question",
+              "approval"
+            ],
+            "description": "Optional filter; default both."
+          },
+          "status": {
+            "type": "array",
+            "items": {
+              "enum": [
+                "pending",
+                "answered",
+                "declined",
+                "expired",
+                "cancelled",
+                "conflict",
+                "all"
+              ]
+            },
+            "default": [
+              "pending"
+            ]
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200,
+            "default": 50
+          },
+          "cursor": {
+            "type": "string"
+          }
+        }
+      },
+      "scope": "workers:read",
+      "description": "list pending (or settled) worker questions and approval requests, with answerability and exact available answer shape."
+    },
+    "dsh_answer_request": {
+      "input": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "request_id"
+        ],
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "pattern": "^req_[a-z0-9]{6,64}$"
+          },
+          "answers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id",
+                "selected"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "selected": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "uniqueItems": true
+                },
+                "custom": {
+                  "type": "string",
+                  "maxLength": 4000
+                }
+              }
+            }
+          },
+          "decision": {
+            "enum": [
+              "allow",
+              "deny"
+            ]
+          },
+          "idempotency_key": {
+            "type": "string"
+          }
+        }
+      },
+      "scope": "workers:control",
+      "description": "answer one pending owned-worker question or approval request; first valid answer between MCP and native UI wins. Approvals are opt-in and grant only this request (`allowed-once`)."
+    }
+  }
+}

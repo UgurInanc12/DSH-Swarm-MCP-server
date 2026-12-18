@@ -1,0 +1,55 @@
+{
+  "name": "dsh-swarm-mcp-server",
+  "version": "0.1.0",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=24.0.0",
+    "dsh": "^0.3.0-rc.4"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.2.0",
+    "@modelcontextprotocol/node": "2.0.0",
+    "@deepseek-ai/schemastery": "3.20.1"
+  },
+  "scripts": {
+    "test": "node --test \"test/**/*.test.js\"",
+    "test:integration": "node scripts/integration.mjs",
+    "build": "node src/ui-build.js",
+    "check:links": "node scripts/links.mjs",
+    "test:e2e": "node scripts/live.mjs"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "cordis.patch.yml",
+    "src",
+    "locale",
+    "icon.svg",
+    "docs/DETAIL.md",
+    "bin",
+    "THIRD_PARTY_NOTICES.md"
+  ],
+  "dsh": {
+    "manifestVersion": 1,
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web"
+    }
+  },
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/UgurInanc12/DSH-Swarm-MCP-server.git"
+  }
+}

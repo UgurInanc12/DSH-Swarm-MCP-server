@@ -1,0 +1,13 @@
+node_modules/
+references/
+.env*
+*.log
+*.tgz
+.tmp/
+dist/
+coverage/
+*.pem
+*.key
+*.bak
+test/playground/*
+!test/playground/README.md

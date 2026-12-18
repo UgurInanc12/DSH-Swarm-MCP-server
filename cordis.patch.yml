@@ -1,0 +1,21 @@
+- insert:
+    - id: swarm-mcp-server
+      name: dsh-swarm-mcp-server
+      config:
+        enabled: false
+        host: 127.0.0.1
+        port: 8765
+        allowLan: false
+        autoStart: false
+        maxConcurrentWorkers: 5
+        defaultModel: null
+        defaultReasoningEffort: null
+        permissions:
+          existingConversations: false
+          providerManagement: false
+          subagents: false
+          teamMode: false
+          questionAnswers: true
+          approvalResponses: false
+          filesystemAccess: workspace
+          settingsWrite: false
