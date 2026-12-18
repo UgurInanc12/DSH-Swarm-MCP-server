@@ -22,10 +22,11 @@ window.__ModuleLoader__.load({
       .swarm-ui details[open] > * + * { margin-top:10px }
       .swarm-ui button:hover { background:var(--dsw-alias-interactive-bg-hover) }
       .swarm-ui button:disabled { opacity:.45; cursor:default }
-      .swarm-ui [role=switch] { padding:2px; width:36px; border:0; border-radius:20px; background:var(--dsw-alias-label-secondary) }
+      .swarm-ui button[role=switch] { display:block; box-sizing:border-box; flex:none; padding:2px; width:36px; height:20px; border:0; border-radius:20px }
+      .swarm-ui [role=switch][aria-checked=false] { background:color-mix(in srgb, var(--dsw-alias-state-error-primary) 32%, var(--dsw-alias-label-secondary)) }
+      .swarm-ui [role=switch][aria-checked=true] { background:var(--dsw-alias-state-success-primary) }
       .swarm-ui [role=switch]:before { content:""; display:block; width:16px; height:16px; background:var(--dsw-alias-bg-layer-3); border-radius:50% }
-      .swarm-ui [aria-checked=true] { background:var(--dsw-alias-label-primary) }
-      .swarm-ui [aria-checked=true]:before { transform:translateX(16px) }
+      .swarm-ui [role=switch][aria-checked=true]:before { transform:translateX(16px) }
       .swarm-ui button.primary { background:var(--dsw-alias-label-primary); color:var(--dsw-alias-bg-layer-3) }
       .swarm-ui [popover] { margin:auto; color:inherit; background:var(--dsw-alias-bg-layer-3); border:1px solid var(--dsw-alias-border-l2); padding:16px; border-radius:14px; max-width:90vw }
     `
