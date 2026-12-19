@@ -56,5 +56,8 @@
   "empty": "No client activity yet",
   "recent": "Active in last 5 min",
   "inactive": "Inactive",
-  "last": "Last activity"
+  "last": "Last activity",
+  "interaction": "Question timing",
+  "questionGraceMs": "Question popup delay (ms)",
+  "questionGraceHelp": "Wait this many milliseconds before showing an eligible question card, so an MCP client can answer first. 0–60000 ms; 0 shows cards immediately."
 }

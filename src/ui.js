@@ -169,6 +169,18 @@ window.__ModuleLoader__.load({
           h('div', null, ...['regenerateToken', 'revokeToken'].map(action => button(action, () => {
             if (window.confirm(t('confirm'))) change({ action, id: token.id })
           }, false, Boolean(secret)))))))),
+        form(data => {
+          const raw = data.get('questionGraceMs')
+          const value = Number(raw)
+          if (raw === null || String(raw).trim() === '' || !Number.isInteger(value) || value < 0 || value > 60000) {
+            setNotice('failed')
+            return
+          }
+          return run(() => mutate([op('interaction.questionGraceMs', value)]))
+        }, h('h3', null, t('interaction')),
+        field('questionGraceMs', config.interaction?.questionGraceMs ?? 0,
+          { type: 'number', min: 0, max: 60000, step: 1, required: true }),
+        h('small', null, t('questionGraceHelp')), submit('save')),
         h('section', null, h('h3', null, t('clients')),
           clients.length === 0 && h('small', null, t('empty')),
           ...clients.map(client => {

@@ -37,6 +37,9 @@ export const Config = z.object({
     settingsWrite: z.boolean().default(true),
   }).volatile(),
   advanced: z.object({ taskTimeoutMs: z.natural().default(0) }).volatile(),
-  interaction: z.object({ answerTimeoutMs: z.natural().max(86400000).default(600000) }).volatile(),
+  interaction: z.object({
+    answerTimeoutMs: z.natural().max(86400000).default(600000),
+    questionGraceMs: z.natural().max(60000).default(0),
+  }).volatile(),
   pricing: z.any().default(undefined).volatile(),
 })

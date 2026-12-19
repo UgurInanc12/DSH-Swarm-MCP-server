@@ -1,5 +1,7 @@
 # 27 — MCP tool specifications (normative catalog)
 
+**2026-12-19 update for rc.4.** Spawn, individual batch tasks, send_message and prompt_conversation accept images alongside text. Use up to four PNG or JPEG data URLs, or managed worker workspace-relative paths with filesystem:read and enabled file access. Preserve order and attach via DSH. Limit 8 MiB decoded total and respect the transport and native limits. Pending input takes precedence in managed status views. Wait targets identify the active run and pending count. Steer targets the current turn, queue schedules another.
+
 **Status:** proposed, implementation-ready contract for the 40 tools exposed by `dsh-swarm-mcp-server`. This document is **normative for MCP tool names, inputs, outputs and semantics**; earlier deep-dive documents that show illustrative names (`worker_create`, `providers_list`, `dsh_create_session`, `dsh_followup`, `dsh_refresh_models`, etc.) are mapping material only. Architecture: 26_RECOMMENDED_ARCHITECTURE.md. Protocol: 14_MCP_SERVER_INTEGRATION.md. Native service evidence: 05_INTERNAL_APIS.md, 06_SERVICES_AND_EVENTS.md, 09_AGENT_MANAGEMENT.md, 13_SUBAGENT_CONTROL.md, 35_WORKER_QUESTIONS_AND_APPROVALS.md.
 
 ## 0. Catalog design and proposed-name mapping

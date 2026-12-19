@@ -51,6 +51,10 @@ export function tokens(store) {
   }
   return {
     create, revoke, changeGrant,
+    async canAnswerQuestions(id) {
+      const grant = await get(id)
+      return !!grant && grant.scopes.includes('workers:read') && grant.scopes.includes('workers:control')
+    },
     removeExpiry: id => changeGrant(id),
     async rotate(id) {
       const p = await get(id)

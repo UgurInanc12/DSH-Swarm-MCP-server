@@ -635,7 +635,7 @@
         "properties": {
           "patch": {
             "type": "object",
-            "description": "Partial settings; same keys as Config (enabled, host, port, allowLan, autoStart, maxConcurrentWorkers, defaultModel, defaultReasoningEffort, permissions, pricing). Unknown keys rejected."
+            "description": "Partial settings; same keys as Config (enabled, host, port, allowLan, autoStart, maxConcurrentWorkers, defaultModel, defaultReasoningEffort, permissions, pricing). Unknown keys rejected. Supports interaction.questionGraceMs."
           },
           "expected_revision": {
             "type": "string",
@@ -981,11 +981,21 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 128
+          },
+          "images": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 4,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Native image attachments in order. PNG/JPEG data URLs or workspace-relative image paths (filesystem:read). 8 MiB combined plus transport limits."
           }
         }
       },
       "scope": "workers:control",
-      "description": "create an independent native DSH worker (Session + Agent), optionally attaching a project, per-worker model/reasoning/policy/isolation, and optionally deliver the first prompt."
+      "description": "create an independent native DSH worker (Session + Agent), optionally attaching a project, per-worker model/reasoning/policy/isolation, and optionally deliver the first prompt. Optional images attach natively alongside text."
     },
     "dsh_batch": {
       "input": {
@@ -1068,6 +1078,16 @@
                 },
                 "isolation": {
                   "type": "object"
+                },
+                "images": {
+                  "type": "array",
+                  "minItems": 1,
+                  "maxItems": 4,
+                  "items": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "description": "Native image attachments in order. PNG/JPEG data URLs or workspace-relative image paths (filesystem:read). 8 MiB combined plus transport limits."
                 }
               }
             }
@@ -1108,7 +1128,7 @@
         }
       },
       "scope": "workers:control",
-      "description": "schedule a batch DAG of worker tasks with dependencies and bounded concurrency."
+      "description": "schedule a batch DAG of worker tasks with dependencies and bounded concurrency. Optional images attach natively alongside text."
     },
     "dsh_send_message": {
       "input": {
@@ -1145,6 +1165,16 @@
           },
           "idempotency_key": {
             "type": "string"
+          },
+          "images": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 4,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Native image attachments in order. PNG/JPEG data URLs or workspace-relative image paths (filesystem:read). 8 MiB combined plus transport limits."
           }
         },
         "required": [
@@ -1164,7 +1194,7 @@
         ]
       },
       "scope": "workers:control",
-      "description": "deliver a follow-up/steering message to an existing worker, or continue an existing native session (with permission). Replaces separate `followup`."
+      "description": "deliver a follow-up/steering message to an existing worker, or continue an existing native session (with permission). Replaces separate `followup`. Optional images attach natively alongside text."
     },
     "dsh_wait": {
       "input": {
@@ -2000,6 +2030,16 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 128
+          },
+          "images": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 4,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "description": "Native image attachments in order. PNG/JPEG data URLs only. 8 MiB combined plus transport limits."
           }
         },
         "required": [
@@ -2008,7 +2048,7 @@
         ]
       },
       "scope": "conversations:control",
-      "description": "Queue text in a native chat using its own permissions. Returns accepted and request_id. Poll dsh_get_history for replies."
+      "description": "Queue text in a native chat using its own permissions. Returns accepted and request_id. Poll dsh_get_history for replies. Optional images attach natively alongside text."
     },
     "dsh_describe_harness_settings": {
       "input": {

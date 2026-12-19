@@ -1,12 +1,13 @@
 import { setTimeout as sleep } from 'node:timers/promises'
+import { admitImages, encodedImages } from './images.js'
 import { baseline } from './files.js'
 import { registry } from './worker-state.js'
 import { catalog, createProject, fail, id, modelSelection, mount, nativeModel, now, project, resolveDirectory, verify } from './worker-native.js'
 
 // Match the installed dsh-llm createUserMessage contract.
-function userMessage(text) {
+function userMessage(text, images = []) {
   const block = Object.freeze({type:'text',text:'[DSH Swarm worker] '+text})
-  return Object.freeze({id:id(''),role:'user',source:Object.freeze({kind:'user'}),content:Object.freeze([block])})
+  return Object.freeze({id:id(''),role:'user',source:Object.freeze({kind:'user'}),content:Object.freeze([block, ...images])})
 }
 
 const ref = ({ worker_id, session_id }) => ({ worker_id, session_id })
@@ -144,7 +145,7 @@ export function createWorkers(ctx, config) {
       }
     }
   }
-  function enqueue(w, text, batch) {
+  function enqueue(w, text, batch, images) {
     if (disposed || !w.handle || w.closing || w.summary.status === 'cancelling') fail('worker_closed')
     const run = { ...ref(w.summary), request_id: id('mcp_'), run_id: id('r_'), status: 'queued' }
     w.runs.push(run)
@@ -153,7 +154,7 @@ export function createWorkers(ctx, config) {
       throw error
     }
     if (!w.current) w.summary.status = 'queued'
-    pending.push({ w, run, batch, message: userMessage(text) })
+    pending.push({ w, run, batch, message: userMessage(text, images) })
     pump()
     return run
   }
@@ -201,7 +202,9 @@ export function createWorkers(ctx, config) {
     if (all().some(w => w.owner === g.id && w.summary.name === name && w.summary.status !== 'closed')) fail('worker_name_conflict')
     const summary = { worker_id, session_id: id('session-'), name, cwd, model, policy: p, batch_id: batch?.batch_id ?? null,
       project_id: workspace?.id ?? null, status: 'queued', created_at: now(), updated_at: now() }
-    const w = { summary, owner: g.id, runs: [] }
+    if (a.images && !a.prompt?.trim()) fail('invalid_arguments')
+    const images = await admitImages(ctx, config, g, summary, a.images)
+    const w = { summary, owner: g.id, runs: [], canAnswerQuestions: g.scopes.includes('workers:read') && g.scopes.includes('workers:control') }
     workers.set(worker_id, w)
     try {
       w.baseline = await baseline(cwd)
@@ -219,7 +222,7 @@ export function createWorkers(ctx, config) {
       }
       summary.status = 'idle'
       w.ready = true
-      if (a.prompt) enqueue(w, a.prompt, batch)
+      if (a.prompt) enqueue(w, a.prompt, batch, images)
       else save()
       return w
     } catch (error) {
@@ -277,6 +280,11 @@ export function createWorkers(ctx, config) {
     }
     return { ...run, final_text: run.final_text?.slice(0, max) ?? null, pending: busy(run.status),
       truncated: (run.final_text?.length ?? 0) > max }
+  }
+
+  function workerView(w) {
+    const count = w.pending_requests?.length ?? 0
+    return { ...w.summary, pending_request_count: count, status: count ? 'needs_input' : w.summary.status }
   }
 
   async function dispatch(name, a, g) {
@@ -340,9 +348,13 @@ export function createWorkers(ctx, config) {
       if (name !== 'dsh_prompt_conversation') fail('invalid_arguments')
       if (row.status === 'archived' || row.running) fail('session_busy')
       if (!a.message.trim()) fail('invalid_arguments')
+      const images = a.images ? await encodedImages(a.images) : []
       const requestId = id('')
       const result = await controller.prompt({ sessionId, requestId, mode: 'queue',
-        content: [{ type: 'text', text: a.message }] }, AbortSignal.timeout(10000))
+        content: [{ type: 'text', text: a.message }, ...images] }, AbortSignal.timeout(10000)).catch(error => {
+        if (error.code === 'session/attachment-invalid') fail('invalid_image')
+        throw error
+      })
       return { session_id: sessionId, request_id: requestId, accepted: result.accepted }
     }
     if (name === 'dsh_create_project') return createProject(ctx, a.path, a.title)
@@ -365,7 +377,7 @@ export function createWorkers(ctx, config) {
     const selected = () => a.worker_ids ? a.worker_ids.map(worker_id => lookup({ worker_id }, g))
       : a.worker_id || a.session_id ? [lookup(a, g)] : all().filter(w => owns(w, g) && (!b || w.summary.batch_id === b.batch_id))
     if (name === 'dsh_list_workers' || name === 'dsh_list_sessions') {
-      const rows = selected().map(w => w.summary).filter(s =>
+      const rows = selected().map(workerView).filter(s =>
         (!a.project_id || s.project_id === a.project_id) && (!a.query || s.name.includes(a.query)) &&
         (a.include_closed || s.status !== 'closed') && (!a.status || a.status === 'all' ||
           (a.status === 'active' ? s.status !== 'closed' : a.status === s.status)))
@@ -383,9 +395,10 @@ export function createWorkers(ctx, config) {
       return { totals: usage(events), groups, coverage: { source: 'session_events', includes_auxiliary_calls: false,
         pricing_status: 'unknown' }, as_of: now() }
     }
-    if (name === 'dsh_status') return { workers: selected().map(w => ({ ...w.summary, current_run: w.current ?? null,
-      pending_request_count: w.pending_requests?.length ?? 0, pending_input: w.pending_requests?.map(r => r.kind) ?? [],
-      status: w.pending_requests?.length ? 'needs_input' : w.summary.status,
+    if (name === 'dsh_status') return { workers: selected().map(w => ({ ...workerView(w), current_run: w.current ?? null,
+      pending_input: w.pending_requests?.map(r => r.kind) ?? [],
+      ...(a.include_requests === false ? {} : { pending_requests: (w.pending_requests ?? []).map(
+        ({request_id,kind,created_at,expires_at}) => ({request_id,kind,created_at,expires_at})) }),
       queue_count: pending.filter(j => j.w === w).length })), batch: b && { batch_id: b.batch_id, status: b.status } }
     if (name === 'dsh_wait') {
       const elapsed = await wait(a, () => {
@@ -396,8 +409,12 @@ export function createWorkers(ctx, config) {
       })
       const input = selected().some(w => w.pending_requests?.length)
       return { ...elapsed, status: elapsed.timed_out ? 'timeout' : input ? 'needs_input' : 'settled', pending: elapsed.timed_out || input,
-        targets: selected().map(w => ({ ...ref(w.summary), status: w.runs.at(-1)?.status ?? w.summary.status,
-          run_id: w.runs.at(-1)?.run_id })) }
+        targets: selected().map(w => {
+          const run = w.current ?? w.runs.at(-1)
+          const count = w.pending_requests?.length ?? 0
+          return { ...ref(w.summary), status: count ? 'needs_input' : run?.status ?? w.summary.status,
+            pending_request_count: count, run_id: run?.run_id }
+        }) }
     }
     if (name === 'dsh_cancel') {
       if (!a.worker_id && !a.session_id && !a.worker_ids && !b) fail('invalid_arguments')
@@ -410,7 +427,7 @@ export function createWorkers(ctx, config) {
     }
     const w = lookup(a, g)
     const s = w.summary
-    if (name === 'dsh_get_session') return { ...s, worker: s, origin: 'ordinary',
+    if (name === 'dsh_get_session') return { ...workerView(w), worker: workerView(w), origin: 'ordinary',
       state: { running: busy(s.status), active: !!w.handle }, usage: usage(await eventsOf(w)) }
     if (name === 'dsh_get_history') return history(w, await eventsOf(w), a)
     if (name === 'dsh_result') return result(w, a.run_id ? w.runs.find(r => r.run_id === a.run_id) : w.runs.at(-1), a)
@@ -432,13 +449,18 @@ export function createWorkers(ctx, config) {
     }
     if (!w.ready || !w.handle || w.closing || w.resuming) fail('worker_closed')
     if (name === 'dsh_send_message') {
+      const current = w.current
+      const model = s.model
+      const images = await admitImages(ctx, config, g, s, a.images)
+      if (model !== s.model || w.closing || !w.handle) fail('worker_busy')
+      if (w.owner === g.id) w.canAnswerQuestions = g.scopes.includes('workers:read') && g.scopes.includes('workers:control')
       let run
-      if (a.mode === 'steer' && w.current) {
+      if (a.mode === 'steer' && current) {
         await verify(ctx, w)
-        if (!w.current || w.cancelled) fail('worker_busy')
-        w.handle.agent.steer(userMessage(a.message))
+        if (w.current !== current || w.cancelled) fail('worker_busy')
+        w.handle.agent.steer(userMessage(a.message, images))
         run = w.current
-      } else run = enqueue(w, a.message)
+      } else run = enqueue(w, a.message, undefined, images)
       const output = a.wait && await result(w, run, a)
       return { ...ref(s), run_id: run.run_id, request_id: run.request_id, accepted: true, mode: a.mode ?? 'queue',
         pending: busy(run.status), status: run.status, waited: !!a.wait, result: output || null }

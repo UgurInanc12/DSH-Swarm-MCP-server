@@ -8,16 +8,18 @@ Your **main harness** is the assistant you give the original task to, such as Co
 
 For Codex, you can append the example below to a project’s `AGENTS.md` to try it in one repository. If you like the workflow across projects, you can use `~/.codex/AGENTS.md` instead. Other harnesses may use a different instructions file. Keep your existing instructions and adapt the example to your tools, budget and preferences.
 
-## Example you can copy
+## Example for Codex
+
+This optional policy assumes access to GPT-6.3 Astra at medium effort and the official DeepSeek Flash provider. It applies to delegated work. Your main Codex session keeps its own reasoning setting.
 
 ```markdown
 ## Working with DeepSeek Harness
 
-- For nonvisual work such as coding, tests and review, prefer DeepSeek Harness
-  through MCP when delegation would help. Keep simple tasks local.
-- Check dsh_get_capabilities and dsh_list_models before assigning work.
-  Prefer deepseek-flash on deepseek-account. If unavailable, tell me before
-  switching models. Choose reasoning effort based on the task and budget.
+- When I ask for Codex subagents, use native Codex subagents exclusively unless I explicitly ask for a mixed team. Every native Codex subagent must use model `gpt-6.3-astra` with reasoning effort `medium` exactly. Start a fresh context (`fork_turns="none"`) with both settings explicit. Pass the necessary context in the assignment. Reuse only workers known to match both settings. If unavailable, report the limitation and keep the work with the coordinator. Never silently substitute a model, effort or service.
+- Otherwise, route extremely complex tasks to Codex. Use Astra for difficult design decisions, tightly coupled changes and complex debugging. Prefer DeepSeek Flash through Harness MCP for simpler, well-defined nonvisual work, especially when speed matters. Keep trivial work local.
+- For mixed work, give the hardest part to Astra and independent implementation, research, tests or review to Flash. Use as many matching Astra workers as independent tasks and available capacity justify. Keep image interpretation and final visual verification in Codex.
+- Before assigning Harness work, check `dsh_get_capabilities` and `dsh_list_models`.
+  Use only `deepseek-account` with `deepseek-flash`. If unavailable, report it and work locally.
 - Give each worker a clear goal, the files it owns and a way to verify success.
   Run independent tasks in parallel within the available capacity. Keep one
   writer per file and reserve visual checks for a vision-capable assistant.

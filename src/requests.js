@@ -14,7 +14,7 @@ function validAnswers(questions, answers) {
   })
 }
 
-export function createRequests(ctx, config, workers) {
+export function createRequests(ctx, config, workers, checkOwner) {
   const pending = new Map(), settled = new Map()
   const enabled = kind => kind === 'approval'
     ? config.permissions.approvalResponses === true : config.permissions.questionAnswers === true
@@ -39,6 +39,11 @@ export function createRequests(ctx, config, workers) {
     const large = questions?.length > 64 || Buffer.byteLength(JSON.stringify(payload)) > 65536
     const parked = enabled(kind) && !large && (!permission || questions.length === 1)
     const timeout = parked && !req.timeout && !req.wait?.timed ? config.interaction.answerTimeoutMs : 0
+    const ordinary = parked && kind === 'question' && presentation === 'question' &&
+      !req.wait && !req.timeout && questions.length > 0 && questions.every(q => !q.intent)
+    const originalSignal = req.signal
+    const downstream = ordinary ? new AbortController() : null
+    if (downstream) req.signal = originalSignal ? AbortSignal.any([originalSignal, downstream.signal]) : downstream.signal
     const row = {
       request_id, kind, worker_id, session_id, tool_call_id: req.callId ?? req.wait?.callId ?? null,
       tool_name: req.toolName ?? null, created_at: now(), status: 'pending',
@@ -47,11 +52,29 @@ export function createRequests(ctx, config, workers) {
         : { ...payload, reason: parked ? null : 'answering_disabled' }
     }
     const waiter = Promise.withResolvers()
-    let timer
+    let timer, graceTimer, forwarded = false
+    function forward() {
+      if (forwarded) return
+      forwarded = true
+      // Always forward exactly once, even when the MCP answer wins first.
+      Promise.resolve().then(() => next()).then(value => {
+        const valid = nativeApproval ? ['allowed-once', 'rejected'].includes(value) : validAnswers(questions, value?.answers)
+        if (valid || !parked) {
+          const denied = value === 'rejected' || permission && [permission.intent.reject, permission.intent.remember?.reject].filter(Boolean).includes(value?.answers?.[0]?.selected?.[0])
+          finish(!valid ? 'cancelled' : denied ? 'declined' : 'answered', 'native_ui', value)
+        }
+      }, error => {
+        // A missing native answerer must not prevent a parked MCP answer.
+        if (!parked) finish('cancelled', 'native_ui', undefined, error)
+      })
+    }
     function finish(status, by, value, error) {
       if (!pending.delete(request_id)) return
       clearTimeout(timer)
-      req.signal?.removeEventListener('abort', abort)
+      clearTimeout(graceTimer)
+      const delayed = graceTimer !== undefined
+      graceTimer = undefined
+      originalSignal?.removeEventListener('abort', abort)
       row.status = status
       Object.assign(row.payload, { settled_by: by, settled_at: now() })
       if (kind === 'approval') row.payload.outcome = nativeApproval ? value :
@@ -60,6 +83,8 @@ export function createRequests(ctx, config, workers) {
       worker.pending_requests = worker.pending_requests.filter(r => r.request_id !== request_id)
       settled.set(request_id, { row, owner: worker.owner })
       if (settled.size > 200) settled.delete(settled.keys().next().value)
+      if (downstream && by !== 'native_ui') downstream.abort()
+      if (delayed) forward()
       if (error) waiter.reject(error)
       else waiter.resolve(value)
     }
@@ -73,21 +98,27 @@ export function createRequests(ctx, config, workers) {
     pending.set(request_id, { row, owner: worker.owner, parked, finish, abort, agent: req.agent })
     worker.pending_requests ??= []
     worker.pending_requests.push(row)
-    req.signal?.addEventListener('abort', abort, { once: true })
+    originalSignal?.addEventListener('abort', abort, { once: true })
     if (timeout) timer = setTimeout(() => cancel(true), timeout)
-    if (req.signal?.aborted) abort()
-
-    // Always forward exactly once, even when the MCP answer wins first.
-    Promise.resolve().then(() => next()).then(value => {
-      const valid = nativeApproval ? ['allowed-once', 'rejected'].includes(value) : validAnswers(questions, value?.answers)
-      if (valid || !parked) {
-        const denied = value === 'rejected' || permission && [permission.intent.reject, permission.intent.remember?.reject].filter(Boolean).includes(value?.answers?.[0]?.selected?.[0])
-        finish(!valid ? 'cancelled' : denied ? 'declined' : 'answered', 'native_ui', value)
+    const grace = ordinary && worker.canAnswerQuestions === true && timeout > 0
+      ? Math.min(Math.max(0, config.interaction.questionGraceMs ?? 0), Math.floor(timeout / 2)) : 0
+    // A grant can expire or be revoked after spawn. Never delay a human fallback on a failed lookup.
+    if (grace > 0 && checkOwner) {
+      const release = () => {
+        clearTimeout(graceTimer)
+        graceTimer = undefined
+        forward()
       }
-    }, error => {
-      // A missing native answerer must not prevent a parked MCP answer.
-      if (!parked) finish('cancelled', 'native_ui', undefined, error)
-    })
+      Promise.resolve().then(() => checkOwner(worker.owner)).then(ok => {
+        if (!ok) release()
+      }, release)
+    }
+    if (grace > 0) graceTimer = setTimeout(() => {
+      graceTimer = undefined
+      forward()
+    }, grace)
+    if (originalSignal?.aborted) abort()
+    if (!forwarded && graceTimer === undefined) forward()
     return waiter.promise
   }
 
@@ -113,7 +144,7 @@ export function createRequests(ctx, config, workers) {
       if (!Number.isSafeInteger(start) || start < 0) fail('invalid_arguments')
       const end = start + (args.limit ?? 50)
       const requests = items.slice(start, end).map(({ row, parked }) => ({
-        ...row, payload: { ...row.payload, answerable: !!parked && enabled(row.kind) && allowed(row.kind, grant) }
+        ...row, payload: { ...row.payload, answerable: row.status === 'pending' && !!parked && enabled(row.kind) && allowed(row.kind, grant) }
       }))
       return { requests, count: requests.length, truncated: end < items.length,
         next_cursor: end < items.length ? String(end) : null, server_time: now() }

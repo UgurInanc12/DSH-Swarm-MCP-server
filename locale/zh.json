@@ -56,5 +56,8 @@
   "empty": "暂无客户端活动",
   "recent": "最近 5 分钟内活跃",
   "inactive": "非活跃",
-  "last": "上次活动"
+  "last": "上次活动",
+  "interaction": "问题计时",
+  "questionGraceMs": "问题弹窗延迟（毫秒）",
+  "questionGraceHelp": "显示符合条件的问题卡片前等待的毫秒数，让 MCP 客户端有机会先作答。范围 0–60000 毫秒；0 表示立即显示卡片。"
 }

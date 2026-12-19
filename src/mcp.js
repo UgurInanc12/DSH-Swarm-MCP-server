@@ -30,7 +30,7 @@ export function allowed(name, grant, p, a = {}) {
 }
 export function handler(config,grant,dispatch) {
   return toNodeHandler(createMcpHandler(() => {
-    const server = new McpServer({name:'dsh-swarm-mcp-server',version:'0.1.0'})
+    const server = new McpServer({name:'dsh-swarm-mcp-server',version:'0.2.0'})
     for (const [name,tool] of Object.entries(catalog.tools)) {
       if (!allowed(name,grant,config.permissions)) continue
       server.registerTool(name,{description:tool.description,inputSchema:input(name,tool.input)},async args => {

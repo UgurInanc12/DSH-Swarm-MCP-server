@@ -9,7 +9,7 @@ import {allowed,names} from './src/mcp.js'
 export {Config} from './src/config.js'
 
 export const inject = ['credentials','settings','llm','profileContext']
-const version = '0.1.0'
+const version = '0.2.0'
 const protocols = ['2026-07-28','2025-11-25']
 const fail = code => {throw Object.assign(Error(code),{code})}
 
@@ -107,7 +107,7 @@ export function apply(ctx,raw) {
     scope.effect(async()=>{
       const {createWorkers}=await import('./src/workers.js')
       const instance=createWorkers(scope,config)
-      requests=createRequests(scope,config,instance); workers=instance
+      requests=createRequests(scope,config,instance, id => live ? auth.canAnswerQuestions(id) : false); workers=instance
       return async()=>{
         if (workers===instance) workers=undefined
         await instance.dispose()
@@ -115,12 +115,18 @@ export function apply(ctx,raw) {
     })
   })
   registerControl(ctx,{state,logs:()=>logs,control})
+  let previousBinding
   ctx.effect(()=>{
     const enabled=config.enabled, auto=config.autoStart
-    const binding=[config.host,config.port,config.path,config.allowLan,config.tls,config.allowedHosts,config.allowedOrigins]
+    // Loader reconciliation may notify unchanged structured settings during a worker edit.
+    const binding=JSON.stringify([enabled,auto,config.host,config.port,config.path,config.allowLan,
+      config.tls,config.allowedHosts,config.allowedOrigins,config.rateLimit,config.maxBodyBytes,
+      config.maxConcurrentRequests,config.shutdownGraceMs])
+    if (binding===previousBinding) return
+    previousBinding=binding
     serial(async()=>{
       if (live) await stop()
-      if (enabled && auto && binding.length) await start()
+      if (enabled && auto) await start()
     }).catch(error=>record('configuration_failed'))
   })
   ctx.effect(()=>async()=>{
